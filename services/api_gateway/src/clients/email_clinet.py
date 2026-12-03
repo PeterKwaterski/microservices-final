@@ -3,7 +3,15 @@ from pydantic import ValidationError
 
 from config import EMAIL_SERVICE_URL, TIMEOUT
 from exceptions import UpstreamEmailError
-from schemas.emails import CreateDraftRequest, DraftResponse, EmailDetail, EmailListResponse, SendDraftResponse, ThreadResponse
+from schemas.emails import (
+    DraftResponse,
+    DraftSendOverrides,
+    EmailDetail,
+    EmailListResponse,
+    GenerateDraftRequest,
+    SendDraftResponse,
+    ThreadResponse,
+)
 
 
 def client_timeout() -> httpx2.Timeout:
@@ -66,16 +74,41 @@ async def get_email_thread(headers: dict, email_id: str) -> ThreadResponse:
     except ValidationError as e:
         raise UpstreamEmailError('Invalid response from email service', status_code=502) from e
 
-def create_draft(headers: dict, body: CreateDraftRequest) -> DraftResponse:
-    pass
-
-async def send_draft(headers: dict, draft_id: str, body: dict=None) -> SendDraftResponse:
-    params = {'draft_id': draft_id}
-    if body is not None:
-        params['body'] = body
+async def create_draft(headers: dict, body: GenerateDraftRequest) -> DraftResponse:
     try:
         async with httpx2.AsyncClient(base_url=EMAIL_SERVICE_URL, timeout=client_timeout()) as client:
-            response = await client.get('/draft/send', params=params, headers=headers)
+            response = await client.post(
+                '/draft/create',
+                json=body.model_dump(mode='json'),
+                headers=headers,
+            )
+            response.raise_for_status()
+            return DraftResponse.model_validate(response.json())
+    except httpx2.HTTPStatusError as e:
+        detail = e.response.text or str(e)
+        raise UpstreamEmailError(f'Email service error: {detail}', e.response.status_code) from e
+    except httpx2.TimeoutException as e:
+        raise UpstreamEmailError('Email service timed out', status_code=504) from e
+    except httpx2.RequestError as e:
+        raise UpstreamEmailError(f'Email service unavailable: {e}', status_code=503) from e
+    except ValidationError as e:
+        raise UpstreamEmailError('Invalid response from email service', status_code=502) from e
+
+
+async def send_draft(
+    headers: dict,
+    draft_id: str,
+    overrides: DraftSendOverrides | None = None,
+) -> SendDraftResponse:
+    params = {'draft_id': draft_id}
+    request_kwargs: dict = {'params': params, 'headers': headers}
+    if overrides is not None:
+        payload = overrides.model_dump(exclude_none=True)
+        if payload:
+            request_kwargs['json'] = payload
+    try:
+        async with httpx2.AsyncClient(base_url=EMAIL_SERVICE_URL, timeout=client_timeout()) as client:
+            response = await client.post('/draft/send', **request_kwargs)
             response.raise_for_status()
             return SendDraftResponse.model_validate(response.json())
     except httpx2.HTTPStatusError as e:

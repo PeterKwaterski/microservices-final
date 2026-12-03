@@ -1,7 +1,16 @@
 from fastapi import HTTPException
 
 from exceptions import UpstreamEmailError, code_status_map
-from schemas.emails import CreateDraftRequest, DraftResponse, EmailDetail, SendDraftResponse, ThreadResponse, UserContext, EmailListResponse
+from schemas.emails import (
+    DraftResponse,
+    DraftSendOverrides,
+    EmailDetail,
+    EmailListResponse,
+    GenerateDraftRequest,
+    SendDraftResponse,
+    ThreadResponse,
+    UserContext,
+)
 from clients.email_clinet import get_emails, get_email, get_email_thread, create_draft, send_draft
 
 def outbound_headers(user: UserContext) -> dict[str, str]:
@@ -39,11 +48,19 @@ async def retrieve_thread(user: UserContext, email_id: str) -> ThreadResponse:
         raise HTTPException(status_code=get_fastapi_status(e.status_code), detail=e.message) from e
 
 
-async def request_draft_creation(user: UserContext, email_id: str) -> DraftResponse:
+async def request_draft_creation(user: UserContext, body: GenerateDraftRequest) -> DraftResponse:
     headers = outbound_headers(user)
-    return await create_draft(headers, email_id)
+    try:
+        return await create_draft(headers, body)
+    except UpstreamEmailError as e:
+        raise HTTPException(status_code=get_fastapi_status(e.status_code), detail=e.message) from e
 
-async def request_draft_sending(user: UserContext, draft_id: str, overrides: CreateDraftRequest | None=None) -> SendDraftResponse:
+
+async def request_draft_sending(
+    user: UserContext,
+    draft_id: str,
+    overrides: DraftSendOverrides | None = None,
+) -> SendDraftResponse:
     headers = outbound_headers(user)
     try:
         return await send_draft(headers, draft_id, overrides)

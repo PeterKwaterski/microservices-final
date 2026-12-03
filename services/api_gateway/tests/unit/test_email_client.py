@@ -5,7 +5,8 @@ from uuid import UUID
 
 from clients import email_clinet
 from exceptions import UpstreamEmailError
-from tests.conftest import SAMPLE_EMAIL_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID
+from schemas.emails import DraftSendOverrides, GenerateDraftRequest
+from tests.conftest import SAMPLE_DRAFT_ID, SAMPLE_EMAIL_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID
 
 
 pytestmark = pytest.mark.unit
@@ -98,23 +99,36 @@ async def test_get_email_thread_returns_thread_model(patch_client_config, sample
 
 
 @pytest.mark.asyncio
+async def test_create_draft_success(patch_client_config, httpx2_mock):
+    body = GenerateDraftRequest(thread_id=UUID(SAMPLE_THREAD_ID))
+    draft_response = {"draft_id": SAMPLE_DRAFT_ID, "status": "created"}
+    route = httpx2_mock.post(f"{BASE_URL}/draft/create").mock(
+        return_value=httpx.Response(200, json=draft_response)
+    )
+    result = await email_clinet.create_draft(_headers(), body)
+    assert result.draft_id == UUID(SAMPLE_DRAFT_ID)
+    assert route.called
+    assert route.calls[0].request.content is not None
+
+
+@pytest.mark.asyncio
 async def test_send_draft_success(patch_client_config, sample_send_draft_response, httpx2_mock):
-    route = httpx2_mock.get(f"{BASE_URL}/draft/send").mock(
+    route = httpx2_mock.post(f"{BASE_URL}/draft/send").mock(
         return_value=httpx.Response(200, json=sample_send_draft_response)
     )
-    body = {"subject": "Re: Hi"}
-    result = await email_clinet.send_draft(_headers(), "draft-1", body)
+    overrides = DraftSendOverrides(subject="Re: Hi")
+    result = await email_clinet.send_draft(_headers(), "draft-1", overrides)
     assert result.message_id == UUID(SAMPLE_MESSAGE_ID)
     assert result.status == "queued"
     assert route.calls[0].request.url.params["draft_id"] == "draft-1"
 
 
 @pytest.mark.asyncio
-async def test_send_draft_without_body_omits_body_param(
+async def test_send_draft_without_overrides_omits_json_body(
     patch_client_config, sample_send_draft_response, httpx2_mock
 ):
-    route = httpx2_mock.get(f"{BASE_URL}/draft/send").mock(
+    route = httpx2_mock.post(f"{BASE_URL}/draft/send").mock(
         return_value=httpx.Response(200, json=sample_send_draft_response)
     )
     await email_clinet.send_draft(_headers(), "draft-1", None)
-    assert "body" not in route.calls[0].request.url.params
+    assert route.calls[0].request.content in (b"", None)

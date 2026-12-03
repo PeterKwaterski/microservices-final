@@ -6,11 +6,12 @@ from pydantic import ValidationError
 
 from tests.conftest import SAMPLE_DRAFT_ID, SAMPLE_EMAIL_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID
 from schemas.emails import (
-    CreateDraftRequest,
     DraftResponse,
+    DraftSendOverrides,
     EmailDetail,
     EmailListResponse,
     EmailSummary,
+    GenerateDraftRequest,
     SendDraftResponse,
     ThreadResponse,
     UserContext,
@@ -44,22 +45,15 @@ def test_thread_response(sample_thread):
     assert len(model.messages) == 1
 
 
-def test_create_draft_request_requires_fields():
+def test_generate_draft_request_requires_thread_id():
     with pytest.raises(ValidationError):
-        CreateDraftRequest.model_validate({"to": "a@b.com"})
+        GenerateDraftRequest.model_validate({})
 
 
-def test_create_draft_request_optional_fields_none():
-    body = CreateDraftRequest(
-        to="a@b.com",
-        cc=None,
-        bcc=None,
-        subject="Sub",
-        body_text="text",
-        body_html=None,
-        reply_id=SAMPLE_EMAIL_ID,
-    )
-    assert body.body_html is None
+def test_draft_send_overrides_partial():
+    overrides = DraftSendOverrides(subject="Patched")
+    assert overrides.subject == "Patched"
+    assert overrides.to is None
 
 
 def test_draft_response_status_literals():

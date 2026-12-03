@@ -43,7 +43,17 @@ CREATE TABLE IF NOT EXISTS threads (
 
 CREATE TABLE IF NOT EXISTS drafts (
     user_id TEXT NOT NULL,
-    draft_id UUID NOT NULL,
+    draft_id UUID NOT NULL DEFAULT gen_random_uuid(),
+    thread_id UUID NOT NULL,
+    reply_id UUID,
+    "to" TEXT,
+    cc TEXT,
+    bcc TEXT,
+    subject TEXT,
+    body_text TEXT,
+    body_html TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, draft_id)
 );
 EOSQL

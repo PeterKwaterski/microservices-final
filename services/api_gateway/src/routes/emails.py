@@ -1,8 +1,14 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Body, Depends
 
 from middleware.authentication import get_current_user
-from services.email_gateway import retrieve_emails, retrieve_email, retrieve_thread, request_draft_sending
-from schemas.emails import CreateDraftRequest, EmailListResponse, UserContext
+from services.email_gateway import (
+    request_draft_creation,
+    request_draft_sending,
+    retrieve_email,
+    retrieve_emails,
+    retrieve_thread,
+)
+from schemas.emails import DraftResponse, DraftSendOverrides, EmailListResponse, GenerateDraftRequest, SendDraftResponse, UserContext
 
 router = APIRouter()
 public = APIRouter(prefix='/emails', tags=['emails'])
@@ -26,10 +32,12 @@ async def get_emails(
     return await retrieve_emails(current_user, page, page_size, folder, query)
     
 
-@protected.post('/drafts')
-async def create_draft():
-    # TODO
-    pass
+@protected.post('/drafts', response_model=DraftResponse)
+async def create_draft(
+    body: GenerateDraftRequest,
+    current_user: UserContext = Depends(get_current_user),
+):
+    return await request_draft_creation(current_user, body)
 
 @protected.get('/{id}')
 async def get_email(id: str, current_user: UserContext=Depends(get_current_user)):
@@ -41,7 +49,10 @@ async def get_email_thread(id: str, current_user: UserContext=Depends(get_curren
     email_thread = await retrieve_thread(current_user, id)
     return email_thread
 
-@protected.post('/drafts/{draft_id}/send')
-async def send_draft(draft_id: str, current_user: UserContext=Depends(get_current_user), overrides: CreateDraftRequest | None=None):
-    sent_draft = await request_draft_sending(current_user, draft_id, overrides)
-    return sent_draft
+@protected.post('/drafts/{draft_id}/send', response_model=SendDraftResponse)
+async def send_draft(
+    draft_id: str,
+    current_user: UserContext = Depends(get_current_user),
+    overrides: DraftSendOverrides | None = Body(None),
+):
+    return await request_draft_sending(current_user, draft_id, overrides)
