@@ -6,6 +6,25 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.165.0",
+    "httpx2>=2.17.0",
     "pyjwt[crypto]>=2.15.1",
     "python-dotenv>=1.2.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
+    "pytest-httpx2>=1.0.0",
+    "respx>=0.22.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = [
+    "unit: isolated unit tests",
+    "integration: ASGI-level tests with mocked upstream",
 ]

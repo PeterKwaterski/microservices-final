@@ -39,4 +39,4 @@ async def get_email_thread(id: str, current_user: UserContext=Depends(get_curren
 @protected.post('/drafts/{draft_id}/send')
 async def send_draft(draft_id: str, current_user: UserContext=Depends(get_current_user), overrides: CreateDraftRequest | None=None):
     sent_draft = await request_draft_sending(current_user, draft_id, overrides)
-    return send_draft
+    return sent_draft
