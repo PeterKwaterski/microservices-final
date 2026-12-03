@@ -3,6 +3,7 @@ import httpx2
 import pytest
 
 import config
+from tests.conftest import SAMPLE_EMAIL_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID
 
 
 pytestmark = pytest.mark.integration
@@ -53,17 +54,17 @@ def test_list_emails_forwards_auth_and_query(client, upstream_url, sample_email_
 
 def test_get_email_by_id(client, upstream_url, sample_email_detail, httpx2_mock):
     httpx2_mock.get(f"{upstream_url}/email").mock(return_value=httpx.Response(200, json=sample_email_detail))
-    response = client.get("/emails/email-1")
+    response = client.get(f"/emails/{SAMPLE_EMAIL_ID}")
     assert response.status_code == 200
-    assert response.json()["summary"]["id"] == "email-1"
+    assert response.json()["summary"]["email_id"] == SAMPLE_EMAIL_ID
 
 
 def test_get_email_thread(client, upstream_url, sample_thread, httpx2_mock):
     httpx2_mock.get(f"{upstream_url}/thread").mock(return_value=httpx.Response(200, json=sample_thread))
-    response = client.get("/emails/email-1/thread")
+    response = client.get(f"/emails/{SAMPLE_EMAIL_ID}/thread")
     assert response.status_code == 200
     body = response.json()
-    assert body["thread_id"] == "thread-1"
+    assert body["thread_id"] == SAMPLE_THREAD_ID
     assert len(body["messages"]) == 1
 
 
@@ -74,7 +75,7 @@ def test_send_draft_returns_send_response(client, upstream_url, sample_send_draf
     response = client.post("/emails/drafts/draft-1/send")
     assert response.status_code == 200
     body = response.json()
-    assert body["message_id"] == "msg-1"
+    assert body["message_id"] == SAMPLE_MESSAGE_ID
     assert body["status"] == "queued"
 
 

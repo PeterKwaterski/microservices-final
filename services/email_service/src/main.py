@@ -1,0 +1,21 @@
+from fastapi import FastAPI
+from contextlib import asynccontextmanager
+
+from db.session import init_db, close_db
+from routes.emails import router as email_router
+from routes.drafts import router as draft_router
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await init_db()
+    try:
+        yield
+    finally:
+        await close_db()
+
+
+app = FastAPI(lifespan=lifespan)
+
+app.include_router(email_router)
+app.include_router(draft_router)
+

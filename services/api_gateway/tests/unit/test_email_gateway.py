@@ -4,8 +4,11 @@ import pytest
 from fastapi import HTTPException, status
 
 from exceptions import UpstreamEmailError
+from uuid import UUID
+
 from schemas.emails import EmailDetail, EmailListResponse, SendDraftResponse, ThreadResponse
 from services import email_gateway
+from tests.conftest import SAMPLE_EMAIL_ID, SAMPLE_THREAD_ID
 
 
 pytestmark = pytest.mark.unit
@@ -53,7 +56,7 @@ async def test_retrieve_email_maps_upstream_error(sample_user):
         new=AsyncMock(side_effect=UpstreamEmailError("missing", 404)),
     ):
         with pytest.raises(HTTPException) as exc:
-            await email_gateway.retrieve_email(sample_user, "email-1")
+            await email_gateway.retrieve_email(sample_user, SAMPLE_EMAIL_ID)
     assert exc.value.status_code == status.HTTP_404_NOT_FOUND
     assert exc.value.detail == "missing"
 
@@ -62,8 +65,8 @@ async def test_retrieve_email_maps_upstream_error(sample_user):
 async def test_retrieve_thread_success(sample_user, sample_thread):
     expected = ThreadResponse.model_validate(sample_thread)
     with patch("services.email_gateway.get_email_thread", new=AsyncMock(return_value=expected)):
-        result = await email_gateway.retrieve_thread(sample_user, "email-1")
-    assert result.thread_id == "thread-1"
+        result = await email_gateway.retrieve_thread(sample_user, SAMPLE_EMAIL_ID)
+    assert result.thread_id == UUID(SAMPLE_THREAD_ID)
 
 
 @pytest.mark.asyncio

@@ -1,8 +1,10 @@
 from datetime import datetime
+from uuid import UUID
 
 import pytest
 from pydantic import ValidationError
 
+from tests.conftest import SAMPLE_DRAFT_ID, SAMPLE_EMAIL_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID
 from schemas.emails import (
     CreateDraftRequest,
     DraftResponse,
@@ -20,8 +22,8 @@ pytestmark = pytest.mark.unit
 
 def test_email_summary_parses_datetime(sample_summary):
     model = EmailSummary.model_validate(sample_summary)
-    assert model.id == "email-1"
-    assert isinstance(model.recived_at, datetime)
+    assert model.email_id == UUID(SAMPLE_EMAIL_ID)
+    assert isinstance(model.received_at, datetime)
 
 
 def test_email_detail_nested_summary(sample_email_detail):
@@ -38,7 +40,7 @@ def test_email_list_response(sample_email_list):
 
 def test_thread_response(sample_thread):
     model = ThreadResponse.model_validate(sample_thread)
-    assert model.thread_id == "thread-1"
+    assert model.thread_id == UUID(SAMPLE_THREAD_ID)
     assert len(model.messages) == 1
 
 
@@ -55,21 +57,21 @@ def test_create_draft_request_optional_fields_none():
         subject="Sub",
         body_text="text",
         body_html=None,
-        reply_id="email-1",
+        reply_id=SAMPLE_EMAIL_ID,
     )
     assert body.body_html is None
 
 
 def test_draft_response_status_literals():
-    DraftResponse.model_validate({"draft_id": "d1", "status": "created"})
+    DraftResponse.model_validate({"draft_id": SAMPLE_DRAFT_ID, "status": "created"})
     with pytest.raises(ValidationError):
-        DraftResponse.model_validate({"draft_id": "d1", "status": "invalid"})
+        DraftResponse.model_validate({"draft_id": SAMPLE_DRAFT_ID, "status": "invalid"})
 
 
 def test_send_draft_response_status_literals():
-    SendDraftResponse.model_validate({"message_id": "m1", "status": "sent"})
+    SendDraftResponse.model_validate({"message_id": SAMPLE_MESSAGE_ID, "status": "sent"})
     with pytest.raises(ValidationError):
-        SendDraftResponse.model_validate({"message_id": "m1", "status": "pending"})
+        SendDraftResponse.model_validate({"message_id": SAMPLE_MESSAGE_ID, "status": "pending"})
 
 
 def test_user_context(sample_user):

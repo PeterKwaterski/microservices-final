@@ -10,6 +10,11 @@ from fastapi.testclient import TestClient
 
 from schemas.emails import UserContext
 
+SAMPLE_EMAIL_ID = "11111111-1111-4111-8111-111111111111"
+SAMPLE_THREAD_ID = "22222222-2222-4222-8222-222222222222"
+SAMPLE_DRAFT_ID = "33333333-3333-4333-8333-333333333333"
+SAMPLE_MESSAGE_ID = "44444444-4444-4444-8444-444444444444"
+
 
 @pytest.fixture(autouse=True)
 def gateway_env(monkeypatch):
@@ -32,13 +37,13 @@ def sample_user() -> UserContext:
 @pytest.fixture
 def sample_summary() -> dict:
     return {
-        "id": "email-1",
-        "thread_id": "thread-1",
+        "email_id": SAMPLE_EMAIL_ID,
+        "thread_id": SAMPLE_THREAD_ID,
         "subject": "Hello",
         "from_address": "from@example.com",
         "to": "to@example.com",
         "snippet": "Hi there",
-        "recived_at": "2025-01-15T12:00:00Z",
+        "received_at": "2025-01-15T12:00:00Z",
         "read": False,
     }
 
@@ -68,7 +73,7 @@ def sample_email_list(sample_summary) -> dict:
 @pytest.fixture
 def sample_thread(sample_email_detail) -> dict:
     return {
-        "thread_id": "thread-1",
+        "thread_id": SAMPLE_THREAD_ID,
         "messages": [sample_email_detail],
     }
 
@@ -76,7 +81,7 @@ def sample_thread(sample_email_detail) -> dict:
 @pytest.fixture
 def sample_send_draft_response() -> dict:
     return {
-        "message_id": "msg-1",
+        "message_id": SAMPLE_MESSAGE_ID,
         "status": "queued",
     }
 

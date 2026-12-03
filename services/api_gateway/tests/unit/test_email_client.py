@@ -1,9 +1,11 @@
 import httpx
 import httpx2
 import pytest
+from uuid import UUID
 
 from clients import email_clinet
 from exceptions import UpstreamEmailError
+from tests.conftest import SAMPLE_EMAIL_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID
 
 
 pytestmark = pytest.mark.unit
@@ -83,15 +85,15 @@ async def test_get_emails_invalid_json_shape(patch_client_config, httpx2_mock):
 @pytest.mark.asyncio
 async def test_get_email_success(patch_client_config, sample_email_detail, httpx2_mock):
     httpx2_mock.get(f"{BASE_URL}/email").mock(return_value=httpx.Response(200, json=sample_email_detail))
-    result = await email_clinet.get_email(_headers(), "email-1")
-    assert result.summary.id == "email-1"
+    result = await email_clinet.get_email(_headers(), SAMPLE_EMAIL_ID)
+    assert result.summary.email_id == UUID(SAMPLE_EMAIL_ID)
 
 
 @pytest.mark.asyncio
 async def test_get_email_thread_returns_thread_model(patch_client_config, sample_thread, httpx2_mock):
     httpx2_mock.get(f"{BASE_URL}/thread").mock(return_value=httpx.Response(200, json=sample_thread))
-    result = await email_clinet.get_email_thread(_headers(), "email-1")
-    assert result.thread_id == "thread-1"
+    result = await email_clinet.get_email_thread(_headers(), SAMPLE_EMAIL_ID)
+    assert result.thread_id == UUID(SAMPLE_THREAD_ID)
     assert len(result.messages) == 1
 
 
@@ -102,7 +104,7 @@ async def test_send_draft_success(patch_client_config, sample_send_draft_respons
     )
     body = {"subject": "Re: Hi"}
     result = await email_clinet.send_draft(_headers(), "draft-1", body)
-    assert result.message_id == "msg-1"
+    assert result.message_id == UUID(SAMPLE_MESSAGE_ID)
     assert result.status == "queued"
     assert route.calls[0].request.url.params["draft_id"] == "draft-1"
 

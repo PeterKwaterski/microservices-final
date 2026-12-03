@@ -1,15 +1,17 @@
+from uuid import UUID
+
 from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional, Literal
 
 class EmailSummary(BaseModel):
-    id: str
-    thread_id: str
+    email_id: UUID
+    thread_id: UUID
     subject: str
     from_address: str
     to: str
     snippet: str
-    recived_at: datetime
+    received_at: datetime
     read: bool
 
 class EmailDetail(BaseModel):
@@ -27,7 +29,7 @@ class EmailListResponse(BaseModel):
     page_size: int
 
 class ThreadResponse(BaseModel):
-    thread_id: str
+    thread_id: UUID
     messages: list[EmailDetail]
 
 class CreateDraftRequest(BaseModel):
@@ -37,14 +39,14 @@ class CreateDraftRequest(BaseModel):
     subject: str
     body_text: str
     body_html: Optional[str]
-    reply_id: str
+    reply_id: UUID
 
 class DraftResponse(BaseModel):
-    draft_id: str
+    draft_id: UUID
     status: Literal['created', 'updated']
 
 class SendDraftResponse(BaseModel):
-    message_id: str
+    message_id: UUID
     status: Literal['queued', 'sent']
 
 class UserContext(BaseModel):

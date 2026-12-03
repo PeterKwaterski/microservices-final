@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from middleware.authentication import get_current_user
 from services.email_gateway import retrieve_emails, retrieve_email, retrieve_thread, request_draft_sending
-from schemas.emails import CreateDraftRequest, UserContext
+from schemas.emails import CreateDraftRequest, EmailListResponse, UserContext
 
 router = APIRouter()
 public = APIRouter(prefix='/emails', tags=['emails'])
@@ -15,10 +15,15 @@ router.include_router(protected)
 async def health():
     return {'status': 'healthy'}
 
-@protected.get('/')
-async def get_emails(current_user: UserContext=Depends(get_current_user), page: int=1, page_size: int=20, folder=None, query=None):
-    emails = await retrieve_emails(current_user, page, page_size, folder, query)
-    return emails
+@protected.get('/', response_model=EmailListResponse)
+async def get_emails(
+    current_user: UserContext = Depends(get_current_user),
+    page: int = 1,
+    page_size: int = 20,
+    folder: str | None = None,
+    query: str | None = None,
+):
+    return await retrieve_emails(current_user, page, page_size, folder, query)
     
 
 @protected.post('/drafts')
