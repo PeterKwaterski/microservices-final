@@ -1,9 +1,16 @@
 from uuid import UUID
 
+from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from middleware.internal_auth import CallerContext
-from repositories.emails_repo import EmailListRow, get_emails
+from repositories.emails_repo import (
+    EmailDetailRow,
+    EmailListRow,
+    get_email,
+    get_emails,
+    get_thread,
+)
 from schemas.emails import EmailDetail, EmailListResponse, EmailSummary, ThreadResponse
 
 
@@ -20,6 +27,26 @@ def to_email_summary(row: EmailListRow) -> EmailSummary:
         read=summary.read,
     )
 
+def body_field(body, attr: str) -> str:
+    if body is None:
+        return ""
+    value = getattr(body, attr)
+    return value or ""
+
+
+def to_email_detail(row: EmailDetailRow) -> EmailDetail:
+    summary = to_email_summary(
+        EmailListRow(summary=row.summary, thread_id=row.thread_id)
+    )
+    body = row.body
+    return EmailDetail(
+        summary=summary,
+        cc=body_field(body, "cc"),
+        bcc=body_field(body, "bcc"),
+        body_text=body_field(body, "body_text"),
+        body_html=body_field(body, "body_html"),
+        attachments=[],
+    )
 
 async def retrieve_emails(
     caller: CallerContext,
@@ -50,7 +77,10 @@ async def retrieve_email(
     session: AsyncSession,
     email_id: UUID,
 ) -> EmailDetail:
-    raise NotImplementedError
+    row = await get_email(session, caller.user_id, email_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Email not found")
+    return to_email_detail(row)
 
 
 async def retrieve_thread(
@@ -58,4 +88,10 @@ async def retrieve_thread(
     session: AsyncSession,
     email_id: UUID,
 ) -> ThreadResponse:
-    raise NotImplementedError
+    row = await get_thread(session, caller.user_id, email_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Email not found")
+    return ThreadResponse(
+        thread_id=row.thread_id,
+        messages=[to_email_detail(message) for message in row.messages],
+    )

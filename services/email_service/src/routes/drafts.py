@@ -1,17 +1,34 @@
-from fastapi import APIRouter, Depends
+from uuid import UUID
 
-from middleware.internal_auth import CallerContext, require_caller
+from fastapi import APIRouter, Body, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from db.session import get_db
+from middleware.internal_auth import CallerContext, require_caller
+from schemas.emails import DraftResponse, DraftSendOverrides, GenerateDraftRequest, SendDraftResponse
+from services.draft_service import create_draft as create_draft_service
+from services.draft_service import send_draft as send_draft_service
 
 router = APIRouter()
 protected = APIRouter(prefix='/draft', tags=['emails'], dependencies=[Depends(require_caller)])
 
 router.include_router(protected)
 
-@protected.post('/create')
-async def create_draft(caller: CallerContext=Depends(require_caller)):
-    pass
 
-@protected.post('/send')
-async def send_draft(caller: CallerContext=Depends(require_caller), draft_id: str | None=None):
-    pass
+@protected.post('/create', response_model=DraftResponse)
+async def create_draft(
+    body: GenerateDraftRequest,
+    caller: CallerContext = Depends(require_caller),
+    session: AsyncSession = Depends(get_db),
+):
+    return await create_draft_service(caller, session, body)
+
+
+@protected.post('/send', response_model=SendDraftResponse)
+async def send_draft(
+    draft_id: UUID,
+    caller: CallerContext = Depends(require_caller),
+    session: AsyncSession = Depends(get_db),
+    overrides: DraftSendOverrides | None = Body(None),
+):
+    return await send_draft_service(caller, session, draft_id, overrides)

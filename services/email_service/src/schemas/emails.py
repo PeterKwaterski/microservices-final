@@ -32,14 +32,27 @@ class ThreadResponse(BaseModel):
     thread_id: UUID
     messages: list[EmailDetail]
 
-class CreateDraftRequest(BaseModel):
+class GenerateDraftRequest(BaseModel):
+    thread_id: UUID
+
+
+class GeneratedDraftContent(BaseModel):
     to: str
-    cc: Optional[str]
-    bcc: Optional[str]
+    cc: Optional[str] = None
+    bcc: Optional[str] = None
     subject: str
     body_text: str
-    body_html: Optional[str]
+    body_html: Optional[str] = None
     reply_id: UUID
+
+
+class DraftSendOverrides(BaseModel):
+    to: Optional[str] = None
+    cc: Optional[str] = None
+    bcc: Optional[str] = None
+    subject: Optional[str] = None
+    body_text: Optional[str] = None
+    body_html: Optional[str] = None
 
 class DraftResponse(BaseModel):
     draft_id: UUID

@@ -65,3 +65,28 @@ class Thread(Base):
     user_id: Mapped[str] = mapped_column(Text, primary_key=True)
     thread_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
     email_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+
+
+class Draft(Base):
+    __tablename__ = 'drafts'
+
+    user_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    draft_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text('gen_random_uuid()'),
+    )
+    thread_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    reply_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    to_address: Mapped[str | None] = mapped_column('to', Text, nullable=True)
+    cc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    bcc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    subject: Mapped[str | None] = mapped_column(Text, nullable=True)
+    body_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    body_html: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )

@@ -32,18 +32,18 @@ async def test_get_emails_returns_rows_and_total():
 
 
 @pytest.mark.asyncio
-async def test_get_emails_get_email_detail_exists_for_tdd():
+async def test_get_emails_get_email_exists_for_tdd():
     import repositories.emails_repo as repo
 
-    assert hasattr(repo, "get_email_detail"), (
-        "Add repositories.emails_repo.get_email_detail(session, user_id, email_id) for TDD"
+    assert hasattr(repo, "get_email"), (
+        "Add repositories.emails_repo.get_email(session, user_id, email_id) for TDD"
     )
 
 
 @pytest.mark.asyncio
-async def test_get_emails_get_thread_for_email_exists_for_tdd():
+async def test_get_emails_get_thread_exists_for_tdd():
     import repositories.emails_repo as repo
 
-    assert hasattr(repo, "get_thread_for_email"), (
-        "Add repositories.emails_repo.get_thread_for_email(session, user_id, email_id) for TDD"
+    assert hasattr(repo, "get_thread"), (
+        "Add repositories.emails_repo.get_thread(session, user_id, email_id) for TDD"
     )

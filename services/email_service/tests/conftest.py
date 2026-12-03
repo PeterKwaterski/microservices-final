@@ -95,12 +95,4 @@ def sample_thread_dict(sample_email_detail_dict) -> dict:
 
 @pytest.fixture
 def sample_create_draft_body() -> dict:
-    return {
-        "to": "to@example.com",
-        "cc": None,
-        "bcc": None,
-        "subject": "Draft subject",
-        "body_text": "Draft body",
-        "body_html": None,
-        "reply_id": str(SAMPLE_EMAIL_ID),
-    }
+    return {"thread_id": str(SAMPLE_THREAD_ID)}

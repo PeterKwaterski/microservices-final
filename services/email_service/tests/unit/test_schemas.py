@@ -5,12 +5,14 @@ import pytest
 from pydantic import ValidationError
 
 from schemas.emails import (
-    CreateDraftRequest,
+    DraftSendOverrides,
     EmailDetail,
     EmailListResponse,
+    GeneratedDraftContent,
+    GenerateDraftRequest,
     ThreadResponse,
 )
-from tests.constants import SAMPLE_DRAFT_ID, SAMPLE_EMAIL_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID
+from tests.constants import SAMPLE_EMAIL_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID
 
 
 pytestmark = pytest.mark.unit
@@ -39,19 +41,26 @@ def test_thread_response_parses_messages(sample_thread_dict):
     assert len(model.messages) == 1
 
 
-def test_create_draft_request_requires_fields():
+def test_generate_draft_request_requires_thread_id():
     with pytest.raises(ValidationError):
-        CreateDraftRequest.model_validate({"to": "a@b.com"})
+        GenerateDraftRequest.model_validate({})
 
 
-def test_create_draft_reply_id_is_uuid():
-    body = CreateDraftRequest(
+def test_generate_draft_request_parses_thread_id():
+    body = GenerateDraftRequest(thread_id=SAMPLE_THREAD_ID)
+    assert isinstance(body.thread_id, UUID)
+
+
+def test_generated_draft_content_reply_id_is_uuid():
+    content = GeneratedDraftContent(
         to="a@b.com",
-        cc=None,
-        bcc=None,
         subject="Hi",
         body_text="text",
-        body_html=None,
         reply_id=SAMPLE_EMAIL_ID,
     )
-    assert isinstance(body.reply_id, UUID)
+    assert isinstance(content.reply_id, UUID)
+
+
+def test_draft_send_overrides_all_optional():
+    overrides = DraftSendOverrides()
+    assert overrides.model_dump(exclude_none=True) == {}

@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 
 from middleware.internal_auth import CallerContext
-from repositories.emails_repo import EmailListRow
+from repositories.emails_repo import EmailDetailRow, EmailListRow, ThreadRow
 from schemas.emails import EmailDetail, EmailListResponse, ThreadResponse
 from services.email_service import retrieve_email, retrieve_emails, retrieve_thread, to_email_summary
 from tests.constants import SAMPLE_EMAIL_ID, SAMPLE_THREAD_ID, USER_ID
@@ -61,39 +61,56 @@ async def test_retrieve_emails_calls_repo_with_caller_scope():
 
 @pytest.mark.asyncio
 async def test_retrieve_email_returns_detail_from_repo():
-    """Implement retrieve_email using repositories.emails_repo.get_email_detail."""
     caller = CallerContext(user_id=USER_ID, email=None, authorization=None)
     session = MagicMock()
-    detail = EmailDetail(
-        summary=MagicMock(),
-        cc="",
-        bcc="",
-        body_text="x",
-        body_html="",
-        attachments=[],
+    body = MagicMock()
+    body.cc = ""
+    body.bcc = None
+    body.body_text = "x"
+    body.body_html = ""
+    detail_row = EmailDetailRow(
+        summary=_summary_orm(),
+        body=body,
+        thread_id=SAMPLE_THREAD_ID,
     )
 
     with patch(
-        "repositories.emails_repo.get_email_detail",
-        new=AsyncMock(return_value=detail),
-        create=True,
-    ):
+        "services.email_service.get_email",
+        new=AsyncMock(return_value=detail_row),
+    ) as mock_get:
         result = await retrieve_email(caller, session, SAMPLE_EMAIL_ID)
 
-    assert result == detail
+    assert isinstance(result, EmailDetail)
+    assert result.body_text == "x"
+    assert result.summary.subject == "Hello"
+    assert result.summary.thread_id == SAMPLE_THREAD_ID
+    mock_get.assert_awaited_once_with(session, USER_ID, SAMPLE_EMAIL_ID)
 
 
 @pytest.mark.asyncio
 async def test_retrieve_thread_returns_thread_from_repo():
     caller = CallerContext(user_id=USER_ID, email=None, authorization=None)
     session = MagicMock()
-    thread = ThreadResponse(thread_id=SAMPLE_THREAD_ID, messages=[])
+    body = MagicMock()
+    body.cc = ""
+    body.bcc = ""
+    body.body_text = "Body"
+    body.body_html = ""
+    detail_row = EmailDetailRow(
+        summary=_summary_orm(),
+        body=body,
+        thread_id=SAMPLE_THREAD_ID,
+    )
+    thread_row = ThreadRow(thread_id=SAMPLE_THREAD_ID, messages=[detail_row])
 
     with patch(
-        "repositories.emails_repo.get_thread_for_email",
-        new=AsyncMock(return_value=thread),
-        create=True,
-    ):
+        "services.email_service.get_thread",
+        new=AsyncMock(return_value=thread_row),
+    ) as mock_get:
         result = await retrieve_thread(caller, session, SAMPLE_EMAIL_ID)
 
+    assert isinstance(result, ThreadResponse)
     assert result.thread_id == SAMPLE_THREAD_ID
+    assert len(result.messages) == 1
+    assert result.messages[0].body_text == "Body"
+    mock_get.assert_awaited_once_with(session, USER_ID, SAMPLE_EMAIL_ID)

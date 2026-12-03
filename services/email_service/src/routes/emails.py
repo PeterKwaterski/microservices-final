@@ -1,10 +1,12 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from middleware.internal_auth import CallerContext, require_caller
 from db.session import get_db
-from schemas.emails import EmailListResponse
-from services.email_service import retrieve_emails
+from schemas.emails import EmailDetail, EmailListResponse, ThreadResponse
+from services.email_service import retrieve_emails, retrieve_email, retrieve_thread
 
 router = APIRouter()
 public = APIRouter(prefix='/emails', tags=['emails'])
@@ -28,10 +30,18 @@ async def get_emails(
 ):
     return await retrieve_emails(caller, session, page, page_size, folder, query)
 
-@protected.get('/email')
-async def get_email(caller: CallerContext=Depends(require_caller), email_id: str | None=None):
-    pass
+@protected.get('/email', response_model=EmailDetail)
+async def get_email(
+    email_id: UUID,
+    caller: CallerContext = Depends(require_caller),
+    session: AsyncSession = Depends(get_db),
+):
+    return await retrieve_email(caller, session, email_id)
 
-@protected.get('/thread')
-async def get_email(caller: CallerContext=Depends(require_caller), email_id: str | None=None):
-    pass
+@protected.get('/thread', response_model=ThreadResponse)
+async def get_thread(
+    email_id: UUID,
+    caller: CallerContext = Depends(require_caller),
+    session: AsyncSession = Depends(get_db),
+):
+    return await retrieve_thread(caller, session, email_id)

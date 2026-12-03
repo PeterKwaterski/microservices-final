@@ -37,7 +37,7 @@ def test_get_email_requires_email_id_query_param(client, caller_headers):
 def test_get_email_wireup_calls_service(client, caller_headers, sample_email_detail_dict):
     """Fails until the route delegates to services.email_service.retrieve_email (not `pass`)."""
     detail = EmailDetail.model_validate(sample_email_detail_dict)
-    with patch("services.email_service.retrieve_email", new=AsyncMock(return_value=detail)):
+    with patch("routes.emails.retrieve_email", new=AsyncMock(return_value=detail)):
         response = client.get(
             "/email",
             headers=caller_headers,
@@ -57,7 +57,7 @@ def test_get_thread_requires_email_id(client, caller_headers):
 def test_get_thread_wireup_calls_service(client, caller_headers, sample_thread_dict):
     """Fails until GET /thread is wired to services.email_service.retrieve_thread."""
     thread = ThreadResponse.model_validate(sample_thread_dict)
-    with patch("services.email_service.retrieve_thread", new=AsyncMock(return_value=thread)):
+    with patch("routes.emails.retrieve_thread", new=AsyncMock(return_value=thread)):
         response = client.get(
             "/thread",
             headers=caller_headers,
@@ -71,7 +71,7 @@ def test_get_email_returns_404_when_not_found(client, caller_headers):
     from fastapi import HTTPException
 
     with patch(
-        "services.email_service.retrieve_email",
+        "routes.emails.retrieve_email",
         new=AsyncMock(side_effect=HTTPException(status_code=404, detail="Email not found")),
     ):
         response = client.get(
