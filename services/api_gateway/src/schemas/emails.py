@@ -52,8 +52,3 @@ class UserContext(BaseModel):
     email: str
     access_token: str
     scopes: Optional[str]
-
-class TokenPayload(BaseModel):
-    sub: int
-    exp: int
-    claims: Optional[str]
