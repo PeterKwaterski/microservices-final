@@ -4,7 +4,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import Boolean, DateTime, ForeignKeyConstraint, Index, Text, func, text
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -82,6 +82,60 @@ class EmailBody(Base):
     body_html: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     summary: Mapped[EmailSummary] = relationship(back_populates='body', uselist=False)
+
+
+class OutboxEvent(Base):
+    __tablename__ = 'outbox_events'
+    __table_args__ = (
+        Index(
+            'outbox_events_unpublished_idx',
+            'created_at',
+            postgresql_where=text('published_at IS NULL'),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text('gen_random_uuid()'),
+    )
+    aggregate_type: Mapped[str] = mapped_column(Text, nullable=False)
+    event_type: Mapped[str] = mapped_column(Text, nullable=False)
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class MailboxSyncState(Base):
+    __tablename__ = 'mailbox_sync_state'
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ['user_id', 'mailbox_email'],
+            ['email_connections.user_id', 'email_connections.mailbox_email'],
+        ),
+    )
+
+    user_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    mailbox_email: Mapped[str] = mapped_column(Text, primary_key=True)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    gmail_history_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    watch_expiration: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    graph_subscription_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    graph_delta_link: Mapped[str | None] = mapped_column(Text, nullable=True)
+    graph_client_state: Mapped[str | None] = mapped_column(Text, nullable=True)
+    subscription_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_webhook_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class ProviderThreadKey(Base):

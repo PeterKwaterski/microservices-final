@@ -1,5 +1,6 @@
+import re
 from collections.abc import AsyncIterator
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from providers.base import TokenUpdate
@@ -7,10 +8,14 @@ from providers.microsoft.client import GraphClient
 from providers.microsoft.mapper import graph_message_to_ingested
 from providers.types import (
     IngestedMessage,
+    LiveSyncRegistration,
     ProviderCapabilities,
     SendMessageRequest,
     SendMessageResult,
+    WebhookProcessResult,
 )
+
+MESSAGE_ID_RE = re.compile(r"Messages\('([^']+)'\)", re.IGNORECASE)
 
 
 def split_addresses(value: str | None) -> list[dict]:
@@ -111,3 +116,107 @@ class MicrosoftMailProvider:
         }
         await client.send_mail(payload)
         return SendMessageResult(provider_message_id=str(uuid4()))
+
+    async def register_live_sync(
+        self,
+        *,
+        mailbox_email: str,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        webhook_notification_url: str,
+        client_state: str,
+    ) -> LiveSyncRegistration:
+        del mailbox_email
+        client = await self.client_with_refresh(
+            refresh_token, access_token, access_token_expires_at, on_token_update
+        )
+        expiration = datetime.now(UTC) + timedelta(hours=48)
+        expiration_str = expiration.strftime('%Y-%m-%dT%H:%M:%S.000Z')
+        sub = await client.create_mail_subscription(
+            notification_url=webhook_notification_url,
+            client_state=client_state,
+            expiration_datetime=expiration_str,
+        )
+        return LiveSyncRegistration(
+            graph_subscription_id=sub.get('id'),
+            graph_client_state=client_state,
+            subscription_expires_at=expiration,
+        )
+
+    async def renew_live_sync(
+        self,
+        *,
+        mailbox_email: str,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        webhook_notification_url: str,
+        client_state: str,
+        graph_subscription_id: str | None,
+    ) -> LiveSyncRegistration:
+        if not graph_subscription_id:
+            return await self.register_live_sync(
+                mailbox_email=mailbox_email,
+                refresh_token=refresh_token,
+                access_token=access_token,
+                access_token_expires_at=access_token_expires_at,
+                on_token_update=on_token_update,
+                webhook_notification_url=webhook_notification_url,
+                client_state=client_state,
+            )
+        client = await self.client_with_refresh(
+            refresh_token, access_token, access_token_expires_at, on_token_update
+        )
+        expiration = datetime.now(UTC) + timedelta(hours=48)
+        expiration_str = expiration.strftime('%Y-%m-%dT%H:%M:%S.000Z')
+        sub = await client.renew_subscription(graph_subscription_id, expiration_str)
+        return LiveSyncRegistration(
+            graph_subscription_id=sub.get('id') or graph_subscription_id,
+            graph_client_state=client_state,
+            subscription_expires_at=expiration,
+        )
+
+    async def process_webhook(self, payload: dict) -> WebhookProcessResult:
+        message_ids: list[str] = []
+        for item in payload.get('value', []) or []:
+            resource = item.get('resource') or ''
+            match = MESSAGE_ID_RE.search(resource)
+            if match:
+                message_ids.append(match.group(1))
+            elif resource:
+                message_ids.append(resource.rsplit('/', 1)[-1])
+        return WebhookProcessResult(message_ids=message_ids)
+
+    async def fetch_message_as_ingested(
+        self,
+        *,
+        mailbox_email: str,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        message_id: str,
+        folder: str | None = None,
+    ) -> IngestedMessage:
+        del mailbox_email
+        client = await self.client_with_refresh(
+            refresh_token, access_token, access_token_expires_at, on_token_update
+        )
+        detail = await client.get_message(message_id)
+        return graph_message_to_ingested(detail, folder=folder or 'INBOX')
+
+    async def sync_gmail_history(
+        self,
+        *,
+        mailbox_email: str,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        start_history_id: str,
+    ) -> tuple[WebhookProcessResult, str | None]:
+        del mailbox_email, refresh_token, access_token, access_token_expires_at, on_token_update, start_history_id
+        return WebhookProcessResult(), None

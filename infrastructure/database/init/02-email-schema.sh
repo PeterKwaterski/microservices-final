@@ -62,6 +62,36 @@ CREATE TABLE IF NOT EXISTS provider_thread_keys (
     PRIMARY KEY (user_id, connection_mailbox_email, provider_thread_key)
 );
 
+CREATE TABLE IF NOT EXISTS outbox_events (
+    id UUID NOT NULL DEFAULT gen_random_uuid(),
+    aggregate_type TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    published_at TIMESTAMPTZ,
+    PRIMARY KEY (id)
+);
+
+CREATE INDEX IF NOT EXISTS outbox_events_unpublished_idx
+    ON outbox_events (created_at)
+    WHERE published_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS mailbox_sync_state (
+    user_id TEXT NOT NULL,
+    mailbox_email TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    gmail_history_id TEXT,
+    watch_expiration TIMESTAMPTZ,
+    graph_subscription_id TEXT,
+    graph_delta_link TEXT,
+    graph_client_state TEXT,
+    subscription_expires_at TIMESTAMPTZ,
+    last_webhook_at TIMESTAMPTZ,
+    last_error TEXT,
+    PRIMARY KEY (user_id, mailbox_email),
+    FOREIGN KEY (user_id, mailbox_email) REFERENCES email_connections (user_id, mailbox_email)
+);
+
 CREATE TABLE IF NOT EXISTS drafts (
     user_id TEXT NOT NULL,
     draft_id UUID NOT NULL DEFAULT gen_random_uuid(),

@@ -17,3 +17,22 @@ MICROSOFT_TENANT_ID = os.getenv('MICROSOFT_TENANT_ID', 'common')
 
 backfill_max = os.getenv('BACKFILL_MAX_MESSAGES')
 BACKFILL_MAX_MESSAGES = int(backfill_max) if backfill_max else None
+
+KAFKA_BOOTSTRAP_SERVERS = os.getenv('KAFKA_BOOTSTRAP_SERVERS', 'localhost:9092')
+KAFKA_TOPIC_CONNECTION_CHANGED = os.getenv(
+    'KAFKA_TOPIC_CONNECTION_CHANGED', 'mailbox.connection.changed'
+)
+KAFKA_TOPIC_MESSAGE_INGESTED = os.getenv('KAFKA_TOPIC_MESSAGE_INGESTED', 'mail.message.ingested')
+KAFKA_CONSUMER_GROUP = os.getenv('KAFKA_CONSUMER_GROUP', 'email-sync')
+
+WEBHOOK_PUBLIC_BASE_URL = os.getenv('WEBHOOK_PUBLIC_BASE_URL', 'http://localhost:8001')
+GOOGLE_PUBSUB_TOPIC = os.getenv('GOOGLE_PUBSUB_TOPIC')
+
+WORKER_HOST = os.getenv('WORKER_HOST', '0.0.0.0')
+_worker_port = os.getenv('WORKER_PORT', '8001')
+WORKER_PORT = int(_worker_port)
+
+_outbox_poll = os.getenv('OUTBOX_POLL_INTERVAL_SECONDS', '2.0')
+OUTBOX_POLL_INTERVAL_SECONDS = float(_outbox_poll)
+_renew_poll = os.getenv('SUBSCRIPTION_RENEW_INTERVAL_SECONDS', '3600')
+SUBSCRIPTION_RENEW_INTERVAL_SECONDS = float(_renew_poll)

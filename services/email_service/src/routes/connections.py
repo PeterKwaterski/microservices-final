@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.session import get_db
@@ -19,11 +19,10 @@ router.include_router(protected)
 @protected.post('/connections', response_model=RegisterConnectionResponse)
 async def create_connection(
     body: RegisterConnectionRequest,
-    background_tasks: BackgroundTasks,
     caller: CallerContext = Depends(require_caller),
     session: AsyncSession = Depends(get_db),
 ):
-    return await register_connection(caller, session, body, background_tasks)
+    return await register_connection(caller, session, body)
 
 
 @protected.get('/connections', response_model=ConnectionListResponse)

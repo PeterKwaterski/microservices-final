@@ -123,6 +123,39 @@ class GmailClient:
         except HttpError as e:
             raise map_http_error(e) from e
 
+    async def watch_mailbox(self, topic_name: str) -> dict:
+        def _watch() -> dict:
+            return (
+                self._service.users()
+                .watch(
+                    userId='me',
+                    body={
+                        'topicName': topic_name,
+                        'labelIds': ['INBOX'],
+                    },
+                )
+                .execute()
+            )
+
+        try:
+            return await run_sync(_watch)
+        except HttpError as e:
+            raise map_http_error(e) from e
+
+    async def list_history(self, start_history_id: str) -> dict:
+        def _history() -> dict:
+            return (
+                self._service.users()
+                .history()
+                .list(userId='me', startHistoryId=start_history_id, historyTypes=['messageAdded'])
+                .execute()
+            )
+
+        try:
+            return await run_sync(_history)
+        except HttpError as e:
+            raise map_http_error(e) from e
+
 
 def build_mime_message(
     *,

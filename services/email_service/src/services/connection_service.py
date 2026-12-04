@@ -1,6 +1,6 @@
 from typing import cast
 
-from fastapi import BackgroundTasks, HTTPException, status
+from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import Draft, EmailConnection
@@ -15,7 +15,9 @@ from schemas.connections import (
     RegisterConnectionResponse,
 )
 from schemas.emails import DraftSendOverrides
-from services.backfill_service import run_backfill_for_mailbox
+from services.connection_outbox import enqueue_connection_changed
+
+
 def to_connection_summary(row: EmailConnection) -> ConnectionSummary:
     return ConnectionSummary(
         mailbox_email=row.mailbox_email,
@@ -31,7 +33,6 @@ async def register_connection(
     caller: CallerContext,
     session: AsyncSession,
     body: RegisterConnectionRequest,
-    background_tasks: BackgroundTasks,
 ) -> RegisterConnectionResponse:
     row = await upsert_connection(
         session,
@@ -43,8 +44,13 @@ async def register_connection(
         access_token_expires_at=body.access_token_expires_at,
         provider_account_id=body.provider_account_id,
     )
+    await enqueue_connection_changed(
+        session,
+        user_id=caller.user_id,
+        mailbox_email=str(body.mailbox_email),
+        provider=body.provider,
+    )
     await session.commit()
-    background_tasks.add_task(run_backfill_for_mailbox, caller.user_id, str(body.mailbox_email))
     summary = to_connection_summary(row)
     return RegisterConnectionResponse(**summary.model_dump(), backfill_status='started')
 

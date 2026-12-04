@@ -4,9 +4,11 @@ from typing import Protocol
 
 from providers.types import (
     IngestedMessage,
+    LiveSyncRegistration,
     ProviderCapabilities,
     SendMessageRequest,
     SendMessageResult,
+    WebhookProcessResult,
 )
 
 
@@ -47,4 +49,59 @@ class MailProvider(Protocol):
         pass
 
     def capabilities(self) -> ProviderCapabilities:
+        pass
+
+    async def register_live_sync(
+        self,
+        *,
+        mailbox_email: str,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        webhook_notification_url: str,
+        client_state: str,
+    ) -> LiveSyncRegistration:
+        pass
+
+    async def renew_live_sync(
+        self,
+        *,
+        mailbox_email: str,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        webhook_notification_url: str,
+        client_state: str,
+        graph_subscription_id: str | None,
+    ) -> LiveSyncRegistration:
+        pass
+
+    async def process_webhook(self, payload: dict) -> WebhookProcessResult:
+        pass
+
+    async def fetch_message_as_ingested(
+        self,
+        *,
+        mailbox_email: str,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        message_id: str,
+        folder: str | None = None,
+    ) -> IngestedMessage:
+        pass
+
+    async def sync_gmail_history(
+        self,
+        *,
+        mailbox_email: str,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        start_history_id: str,
+    ) -> tuple[WebhookProcessResult, str | None]:
         pass

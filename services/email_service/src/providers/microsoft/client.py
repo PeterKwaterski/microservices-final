@@ -52,7 +52,7 @@ class GraphClient:
         url = path if path.startswith('http') else f'{GRAPH_BASE}{path}'
         timeout = httpx2.Timeout(60.0)
         async with httpx2.AsyncClient(timeout=timeout) as client:
-            response = await client.request(method, url, headers=self._headers(), params=params, json=json)
+            response = await client.request(method, url, headers=self.headers(), params=params, json=json)
         if response.status_code in {401, 403}:
             raise ProviderAuthError(response.text)
         if response.status_code == 429:
@@ -67,7 +67,7 @@ class GraphClient:
         folders: list[dict] = []
 
         async def _walk(path: str) -> None:
-            data = await self._request('GET', path)
+            data = await self.request('GET', path)
             if not isinstance(data, dict):
                 return
             for item in data.get('value', []) or []:
@@ -81,9 +81,9 @@ class GraphClient:
 
     async def list_messages_page(self, folder_id: str, url: str | None = None) -> dict:
         if url:
-            data = await self._request('GET', url)
+            data = await self.request('GET', url)
         else:
-            data = await self._request(
+            data = await self.request(
                 'GET',
                 f'/me/mailFolders/{folder_id}/messages',
                 params={'$top': '50'},
@@ -91,8 +91,30 @@ class GraphClient:
         return data if isinstance(data, dict) else {}
 
     async def get_message(self, message_id: str) -> dict:
-        data = await self._request('GET', f'/me/messages/{message_id}')
+        data = await self.request('GET', f'/me/messages/{message_id}')
         return data if isinstance(data, dict) else {}
 
     async def send_mail(self, payload: dict[str, Any]) -> None:
-        await self._request('POST', '/me/sendMail', json=payload)
+        await self.request('POST', '/me/sendMail', json=payload)
+
+    async def create_mail_subscription(
+        self,
+        *,
+        notification_url: str,
+        client_state: str,
+        expiration_datetime: str,
+    ) -> dict:
+        payload = {
+            'changeType': 'created',
+            'notificationUrl': notification_url,
+            'resource': 'me/messages',
+            'expirationDateTime': expiration_datetime,
+            'clientState': client_state,
+        }
+        data = await self.request('POST', '/subscriptions', json=payload)
+        return data if isinstance(data, dict) else {}
+
+    async def renew_subscription(self, subscription_id: str, expiration_datetime: str) -> dict:
+        payload = {'expirationDateTime': expiration_datetime}
+        data = await self.request('PATCH', f'/subscriptions/{subscription_id}', json=payload)
+        return data if isinstance(data, dict) else {}

@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 
@@ -40,3 +40,16 @@ class SendMessageRequest:
 @dataclass(frozen=True)
 class SendMessageResult:
     provider_message_id: str
+
+@dataclass(frozen=True)
+class LiveSyncRegistration:
+    gmail_history_id: str | None = None
+    watch_expiration: datetime | None = None
+    graph_subscription_id: str | None = None
+    graph_client_state: str | None = None
+    subscription_expires_at: datetime | None = None
+
+@dataclass(frozen=True)
+class WebhookProcessResult:
+    message_ids: list[str] = field(default_factory=list)
+    gmail_history_id: str | None = None
