@@ -10,11 +10,48 @@ from providers.google.mapper import gmail_message_to_ingested
 from providers.types import (
     IngestedMessage,
     LiveSyncRegistration,
+    MailboxCatchUpResult,
     ProviderCapabilities,
     SendMessageRequest,
     SendMessageResult,
     WebhookProcessResult,
 )
+
+def header_value(resource: dict, name: str) -> str | None:
+    for item in resource.get('payload', {}).get('headers', []) or []:
+        if (item.get('name') or '').lower() == name.lower():
+            return item.get('value')
+    return None
+
+
+def parse_gmail_history_page(history: dict) -> WebhookProcessResult:
+    message_ids: set[str] = set()
+    deleted_ids: set[str] = set()
+    for record in history.get('history', []) or []:
+        for added in record.get('messagesAdded', []) or []:
+            mid = (added.get('message') or {}).get('id')
+            if mid:
+                message_ids.add(mid)
+        for deleted in record.get('messagesDeleted', []) or []:
+            mid = (deleted.get('message') or {}).get('id')
+            if mid:
+                deleted_ids.add(mid)
+        for label_evt in record.get('labelsAdded', []) or []:
+            mid = (label_evt.get('message') or {}).get('id')
+            if mid:
+                message_ids.add(mid)
+        for label_evt in record.get('labelsRemoved', []) or []:
+            mid = (label_evt.get('message') or {}).get('id')
+            if mid:
+                message_ids.add(mid)
+    new_id = history.get('historyId')
+    return WebhookProcessResult(
+        message_ids=list(message_ids),
+        deleted_message_ids=list(deleted_ids),
+        gmail_history_id=str(new_id) if new_id is not None else None,
+    )
+
+
 class GoogleMailProvider:
     def capabilities(self) -> ProviderCapabilities:
         return ProviderCapabilities()
@@ -81,6 +118,19 @@ class GoogleMailProvider:
         del mailbox_email, access_token_expires_at
         client = GmailClient.from_tokens(refresh_token, access_token)
         client = await self.apply_token_refresh(client, on_token_update)
+        thread_id: str | None = None
+        in_reply_to: str | None = None
+        references: str | None = None
+        if message.reply_provider_message_id:
+            original = await client.get_message(message.reply_provider_message_id)
+            thread_id = original.get('threadId')
+            in_reply_to = header_value(original, 'Message-ID')
+            references = header_value(original, 'References')
+            if in_reply_to and references:
+                references = f'{references} {in_reply_to}'
+            elif in_reply_to:
+                references = in_reply_to
+
         raw = build_mime_message(
             to=message.to,
             cc=message.cc,
@@ -88,8 +138,10 @@ class GoogleMailProvider:
             subject=message.subject,
             body_text=message.body_text,
             body_html=message.body_html,
+            in_reply_to=in_reply_to,
+            references=references,
         )
-        provider_message_id = await client.send_raw(raw)
+        provider_message_id = await client.send_raw_with_thread(raw, thread_id=thread_id)
         return SendMessageResult(provider_message_id=provider_message_id)
 
     async def register_live_sync(
@@ -167,18 +219,9 @@ class GoogleMailProvider:
         client = GmailClient.from_tokens(refresh_token, access_token)
         client = await self.apply_token_refresh(client, on_token_update)
         history = await client.list_history(start_history_id)
-        message_ids: list[str] = []
-        for record in history.get('history', []) or []:
-            for added in record.get('messagesAdded', []) or []:
-                msg = added.get('message', {})
-                message_id = msg.get('id')
-                if message_id:
-                    message_ids.append(message_id)
-        new_history_id = history.get('historyId')
-        return (
-            WebhookProcessResult(message_ids=message_ids, gmail_history_id=str(new_history_id) if new_history_id else None),
-            str(new_history_id) if new_history_id is not None else start_history_id,
-        )
+        parsed = parse_gmail_history_page(history)
+        new_history_id = parsed.gmail_history_id or start_history_id
+        return parsed, new_history_id
 
     async def fetch_message_as_ingested(
         self,
@@ -196,3 +239,45 @@ class GoogleMailProvider:
         client = await self.apply_token_refresh(client, on_token_update)
         resource = await client.get_message(message_id)
         return gmail_message_to_ingested(resource, folder=folder or 'INBOX')
+
+    async def catch_up_mailbox(
+        self,
+        *,
+        mailbox_email: str,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        gmail_history_id: str | None,
+        graph_delta_link: str | None,
+    ) -> MailboxCatchUpResult:
+        del mailbox_email, graph_delta_link
+        if not gmail_history_id:
+            return MailboxCatchUpResult()
+        result, new_history_id = await self.sync_gmail_history(
+            mailbox_email='',
+            refresh_token=refresh_token,
+            access_token=access_token,
+            access_token_expires_at=access_token_expires_at,
+            on_token_update=on_token_update,
+            start_history_id=gmail_history_id,
+        )
+        return MailboxCatchUpResult(
+            message_ids=result.message_ids,
+            deleted_message_ids=result.deleted_message_ids,
+            gmail_history_id=new_history_id,
+        )
+
+    async def teardown_live_sync(
+        self,
+        *,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        graph_subscription_id: str | None,
+    ) -> None:
+        del graph_subscription_id, access_token_expires_at
+        client = GmailClient.from_tokens(refresh_token, access_token)
+        client = await self.apply_token_refresh(client, on_token_update)
+        await client.stop_mailbox_watch()

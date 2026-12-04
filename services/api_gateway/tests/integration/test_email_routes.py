@@ -79,13 +79,13 @@ def test_create_draft_returns_draft_response(client, upstream_url, httpx2_mock):
 
 def test_send_draft_returns_send_response(client, upstream_url, sample_send_draft_response, httpx2_mock):
     httpx2_mock.post(f"{upstream_url}/draft/send").mock(
-        return_value=httpx.Response(200, json=sample_send_draft_response)
+        return_value=httpx.Response(202, json=sample_send_draft_response)
     )
     response = client.post("/emails/drafts/draft-1/send")
-    assert response.status_code == 200
+    assert response.status_code == 202
     body = response.json()
-    assert body["message_id"] == SAMPLE_MESSAGE_ID
-    assert body["status"] == "sent"
+    assert body["draft_id"] == SAMPLE_DRAFT_ID
+    assert body["status"] == "queued"
 
 
 def test_list_emails_upstream_404_maps_to_client_error(client, upstream_url, httpx2_mock):

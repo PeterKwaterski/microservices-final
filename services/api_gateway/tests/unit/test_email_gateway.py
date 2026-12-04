@@ -74,7 +74,7 @@ async def test_request_draft_sending_success(sample_user, sample_send_draft_resp
     expected = SendDraftResponse.model_validate(sample_send_draft_response)
     with patch("services.email_gateway.send_draft", new=AsyncMock(return_value=expected)):
         result = await email_gateway.request_draft_sending(sample_user, "draft-1", None)
-    assert result.status == "sent"
+    assert result.status == "queued"
 
 
 @pytest.mark.asyncio

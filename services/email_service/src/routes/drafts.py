@@ -5,8 +5,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.session import get_db
 from middleware.internal_auth import CallerContext, require_caller
-from schemas.emails import DraftResponse, DraftSendOverrides, GenerateDraftRequest, SendDraftResponse
+from schemas.emails import (
+    DraftResponse,
+    DraftSendOverrides,
+    DraftSendStatusResponse,
+    GenerateDraftRequest,
+    SendDraftResponse,
+)
 from services.draft_service import create_draft as create_draft_service
+from services.draft_service import get_draft_send_status as get_draft_send_status_service
 from services.draft_service import send_draft as send_draft_service
 
 router = APIRouter()
@@ -24,7 +31,7 @@ async def create_draft(
     return await create_draft_service(caller, session, body)
 
 
-@protected.post('/send', response_model=SendDraftResponse)
+@protected.post('/send', response_model=SendDraftResponse, status_code=202)
 async def send_draft(
     draft_id: UUID,
     caller: CallerContext = Depends(require_caller),
@@ -32,3 +39,12 @@ async def send_draft(
     overrides: DraftSendOverrides | None = Body(None),
 ):
     return await send_draft_service(caller, session, draft_id, overrides)
+
+
+@protected.get('/{draft_id}/send-status', response_model=DraftSendStatusResponse)
+async def draft_send_status(
+    draft_id: UUID,
+    caller: CallerContext = Depends(require_caller),
+    session: AsyncSession = Depends(get_db),
+):
+    return await get_draft_send_status_service(caller, session, draft_id)

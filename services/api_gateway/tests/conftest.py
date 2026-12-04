@@ -81,8 +81,8 @@ def sample_thread(sample_email_detail) -> dict:
 @pytest.fixture
 def sample_send_draft_response() -> dict:
     return {
-        "message_id": SAMPLE_MESSAGE_ID,
-        "status": "sent",
+        "draft_id": SAMPLE_DRAFT_ID,
+        "status": "queued",
     }
 
 

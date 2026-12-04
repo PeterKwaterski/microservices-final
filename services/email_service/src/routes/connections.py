@@ -7,8 +7,9 @@ from schemas.connections import (
     ConnectionListResponse,
     RegisterConnectionRequest,
     RegisterConnectionResponse,
+    RevokeConnectionResponse,
 )
-from services.connection_service import list_user_connections, register_connection
+from services.connection_service import disconnect_mailbox, list_user_connections, register_connection
 
 router = APIRouter()
 protected = APIRouter(tags=['connections'], dependencies=[Depends(require_caller)])
@@ -31,3 +32,12 @@ async def get_connections(
     session: AsyncSession = Depends(get_db),
 ):
     return await list_user_connections(caller, session)
+
+
+@protected.delete('/connections/{mailbox_email}', response_model=RevokeConnectionResponse)
+async def delete_connection(
+    mailbox_email: str,
+    caller: CallerContext = Depends(require_caller),
+    session: AsyncSession = Depends(get_db),
+):
+    return await disconnect_mailbox(caller, session, mailbox_email)

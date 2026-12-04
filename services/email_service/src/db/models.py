@@ -60,6 +60,9 @@ class EmailSummary(Base):
     read: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
     connection_mailbox_email: Mapped[str | None] = mapped_column(Text, nullable=True)
     provider_message_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     body: Mapped[EmailBody | None] = relationship(back_populates='summary', uselist=False)
 
@@ -183,4 +186,12 @@ class Draft(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    send_status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'idle'")
+    )
+    send_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sent_provider_message_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    send_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )

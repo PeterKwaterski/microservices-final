@@ -17,14 +17,17 @@ async def run_connection_consumer(stop_event: asyncio.Event) -> None:
         KAFKA_TOPIC_CONNECTION_CHANGED,
         bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS,
         group_id=KAFKA_CONSUMER_GROUP,
-        enable_auto_commit=True,
+        enable_auto_commit=False,
         auto_offset_reset='earliest',
     )
     await consumer.start()
     try:
         while not stop_event.is_set():
             try:
-                records = await asyncio.wait_for(consumer.getmany(timeout_ms=1000, max_records=10), timeout=2.0)
+                records = await asyncio.wait_for(
+                    consumer.getmany(timeout_ms=1000, max_records=10),
+                    timeout=2.0,
+                )
             except TimeoutError:
                 continue
             if stop_event.is_set():
@@ -32,6 +35,10 @@ async def run_connection_consumer(stop_event: asyncio.Event) -> None:
             for _tp, messages in records.items():
                 for message in messages:
                     payload = json.loads(message.value.decode('utf-8'))
-                    await handle_connection_changed(payload)
+                    try:
+                        await handle_connection_changed(payload)
+                        await consumer.commit()
+                    except Exception:
+                        logger.exception('connection.changed handler failed payload=%s', payload)
     finally:
         await consumer.stop()

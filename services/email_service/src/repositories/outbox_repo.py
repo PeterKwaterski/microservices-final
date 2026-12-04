@@ -8,9 +8,13 @@ from db.models import OutboxEvent
 
 EVENT_MAILBOX_CONNECTION_CHANGED = 'mailbox.connection.changed'
 EVENT_MAIL_MESSAGE_INGESTED = 'mail.message.ingested'
+EVENT_MAIL_MESSAGE_UPDATED = 'mail.message.updated'
+EVENT_MAIL_MESSAGE_DELETED = 'mail.message.deleted'
+EVENT_MAIL_DRAFT_SEND = 'mail.draft.send'
 
 AGGREGATE_MAILBOX_CONNECTION = 'mailbox_connection'
 AGGREGATE_MAIL_MESSAGE = 'mail_message'
+AGGREGATE_DRAFT = 'draft'
 
 
 async def enqueue_outbox_event(

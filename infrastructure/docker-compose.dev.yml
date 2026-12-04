@@ -1,0 +1,20 @@
+include:
+  - path: docker-compose.email.yml
+  - path: docker-compose.gateway.yml
+
+services:
+  api-gateway:
+    environment:
+      EMAIL_SERVICE_URL: http://email-api:8000
+    depends_on:
+      - email-api
+
+  kafka-init:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.4
+    depends_on:
+      - redpanda
+    entrypoint: ["/bin/sh", "/scripts/init-topics.sh"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+    volumes:
+      - ./redpanda/init-topics.sh:/scripts/init-topics.sh:ro

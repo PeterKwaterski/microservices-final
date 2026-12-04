@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select
@@ -76,3 +77,33 @@ async def update_draft_fields(
     if patch:
         await session.flush()
     return draft
+
+
+async def mark_draft_send_queued(session: AsyncSession, draft: Draft) -> None:
+    draft.send_status = 'queued'
+    draft.send_error = None
+    draft.send_requested_at = datetime.now(UTC)
+    await session.flush()
+
+
+async def mark_draft_send_sent(
+    session: AsyncSession,
+    draft: Draft,
+    *,
+    provider_message_id: str,
+) -> None:
+    draft.send_status = 'sent'
+    draft.send_error = None
+    draft.sent_provider_message_id = provider_message_id
+    await session.flush()
+
+
+async def mark_draft_send_failed(
+    session: AsyncSession,
+    draft: Draft,
+    *,
+    error: str,
+) -> None:
+    draft.send_status = 'failed'
+    draft.send_error = error
+    await session.flush()

@@ -62,8 +62,8 @@ async def upsert_connection(
         row = existing
         row.provider = provider
         row.status = 'active'
-        row.backfill_completed_at = None
-        row.backfill_error = None
+        if row.backfill_error:
+            row.backfill_error = None
     else:
         row = EmailConnection(
             user_id=user_id,
@@ -135,6 +135,24 @@ async def update_connection_tokens(
         connection.encrypted_access_token = cipher.encrypt(access_token)
     connection.access_token_expires_at = access_token_expires_at
     await session.flush()
+
+
+async def revoke_connection(
+    session: AsyncSession,
+    user_id: str,
+    mailbox_email: str,
+) -> EmailConnection | None:
+    stmt = select(EmailConnection).where(
+        EmailConnection.user_id == user_id,
+        EmailConnection.mailbox_email == mailbox_email,
+    )
+    result = await session.execute(stmt)
+    row = result.scalar_one_or_none()
+    if row is None:
+        return None
+    row.status = 'revoked'
+    await session.flush()
+    return row
 
 
 async def set_backfill_completed(

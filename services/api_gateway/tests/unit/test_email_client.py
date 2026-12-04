@@ -114,12 +114,12 @@ async def test_create_draft_success(patch_client_config, httpx2_mock):
 @pytest.mark.asyncio
 async def test_send_draft_success(patch_client_config, sample_send_draft_response, httpx2_mock):
     route = httpx2_mock.post(f"{BASE_URL}/draft/send").mock(
-        return_value=httpx.Response(200, json=sample_send_draft_response)
+        return_value=httpx.Response(202, json=sample_send_draft_response)
     )
     overrides = DraftSendOverrides(subject="Re: Hi")
     result = await email_clinet.send_draft(_headers(), "draft-1", overrides)
-    assert result.message_id == UUID(SAMPLE_MESSAGE_ID)
-    assert result.status == "sent"
+    assert result.draft_id == UUID(SAMPLE_DRAFT_ID)
+    assert result.status == "queued"
     assert route.calls[0].request.url.params["draft_id"] == "draft-1"
 
 
@@ -128,7 +128,7 @@ async def test_send_draft_without_overrides_omits_json_body(
     patch_client_config, sample_send_draft_response, httpx2_mock
 ):
     route = httpx2_mock.post(f"{BASE_URL}/draft/send").mock(
-        return_value=httpx.Response(200, json=sample_send_draft_response)
+        return_value=httpx.Response(202, json=sample_send_draft_response)
     )
     await email_clinet.send_draft(_headers(), "draft-1", None)
     assert route.calls[0].request.content in (b"", None)

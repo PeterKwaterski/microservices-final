@@ -1,7 +1,6 @@
 import re
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
-from uuid import uuid4
 
 from providers.base import TokenUpdate
 from providers.microsoft.client import GraphClient
@@ -9,6 +8,7 @@ from providers.microsoft.mapper import graph_message_to_ingested
 from providers.types import (
     IngestedMessage,
     LiveSyncRegistration,
+    MailboxCatchUpResult,
     ProviderCapabilities,
     SendMessageRequest,
     SendMessageResult,
@@ -104,18 +104,34 @@ class MicrosoftMailProvider:
         )
         body_content = message.body_html or message.body_text
         content_type = 'HTML' if message.body_html else 'Text'
-        payload = {
-            'message': {
-                'subject': message.subject,
-                'body': {'contentType': content_type, 'content': body_content},
-                'toRecipients': split_addresses(message.to),
-                'ccRecipients': split_addresses(message.cc),
-                'bccRecipients': split_addresses(message.bcc),
-            },
-            'saveToSentItems': True,
+        graph_message = {
+            'subject': message.subject,
+            'body': {'contentType': content_type, 'content': body_content},
+            'toRecipients': split_addresses(message.to),
+            'ccRecipients': split_addresses(message.cc),
+            'bccRecipients': split_addresses(message.bcc),
         }
-        await client.send_mail(payload)
-        return SendMessageResult(provider_message_id=str(uuid4()))
+        provider_message_id: str | None = None
+        if message.reply_provider_message_id:
+            draft = await client.create_reply_draft(message.reply_provider_message_id)
+            draft_id = draft.get('id')
+            if draft_id:
+                await client.update_message(draft_id, graph_message)
+                await client.send_message_by_id(draft_id)
+                provider_message_id = draft_id
+        else:
+            await client.send_mail({'message': graph_message, 'saveToSentItems': True})
+            recent = await client.list_recent_sent_messages(top=3)
+            subject = message.subject.strip().lower()
+            for item in recent:
+                item_subject = (item.get('subject') or '').strip().lower()
+                if item_subject == subject:
+                    provider_message_id = item.get('id')
+                    break
+
+        if not provider_message_id:
+            raise ValueError('Could not resolve sent message id from Microsoft Graph')
+        return SendMessageResult(provider_message_id=provider_message_id)
 
     async def register_live_sync(
         self,
@@ -181,14 +197,22 @@ class MicrosoftMailProvider:
 
     async def process_webhook(self, payload: dict) -> WebhookProcessResult:
         message_ids: list[str] = []
+        deleted_message_ids: list[str] = []
         for item in payload.get('value', []) or []:
+            change_type = (item.get('changeType') or 'created').lower()
             resource = item.get('resource') or ''
             match = MESSAGE_ID_RE.search(resource)
-            if match:
-                message_ids.append(match.group(1))
-            elif resource:
-                message_ids.append(resource.rsplit('/', 1)[-1])
-        return WebhookProcessResult(message_ids=message_ids)
+            message_id = match.group(1) if match else (resource.rsplit('/', 1)[-1] if resource else None)
+            if not message_id:
+                continue
+            if change_type == 'deleted':
+                deleted_message_ids.append(message_id)
+            else:
+                message_ids.append(message_id)
+        return WebhookProcessResult(
+            message_ids=message_ids,
+            deleted_message_ids=deleted_message_ids,
+        )
 
     async def fetch_message_as_ingested(
         self,
@@ -220,3 +244,64 @@ class MicrosoftMailProvider:
     ) -> tuple[WebhookProcessResult, str | None]:
         del mailbox_email, refresh_token, access_token, access_token_expires_at, on_token_update, start_history_id
         return WebhookProcessResult(), None
+
+    async def catch_up_mailbox(
+        self,
+        *,
+        mailbox_email: str,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        gmail_history_id: str | None,
+        graph_delta_link: str | None,
+    ) -> MailboxCatchUpResult:
+        del mailbox_email, gmail_history_id
+        client = await self.client_with_refresh(
+            refresh_token, access_token, access_token_expires_at, on_token_update
+        )
+        message_ids: list[str] = []
+        deleted_message_ids: list[str] = []
+        next_link: str | None = graph_delta_link
+        final_delta_link: str | None = graph_delta_link
+        while True:
+            page = await client.messages_delta(next_link)
+            for item in page.get('value', []) or []:
+                if item.get('@removed') is not None or item.get('reason') == 'deleted':
+                    mid = item.get('id')
+                    if mid:
+                        deleted_message_ids.append(mid)
+                    continue
+                mid = item.get('id')
+                if mid:
+                    message_ids.append(mid)
+            next_link = page.get('@odata.nextLink')
+            delta_token = page.get('@odata.deltaLink')
+            if delta_token:
+                final_delta_link = delta_token
+            if not next_link:
+                break
+        return MailboxCatchUpResult(
+            message_ids=message_ids,
+            deleted_message_ids=deleted_message_ids,
+            graph_delta_link=final_delta_link,
+        )
+
+    async def teardown_live_sync(
+        self,
+        *,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        graph_subscription_id: str | None,
+    ) -> None:
+        if not graph_subscription_id:
+            return
+        client = await self.client_with_refresh(
+            refresh_token, access_token, access_token_expires_at, on_token_update
+        )
+        try:
+            await client.delete_subscription(graph_subscription_id)
+        except Exception:
+            pass

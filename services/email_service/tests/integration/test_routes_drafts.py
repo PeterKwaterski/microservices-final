@@ -31,15 +31,15 @@ def test_send_draft_requires_draft_id(client, caller_headers):
 
 def test_send_draft_wireup_calls_service(client, caller_headers):
     """Fails until POST /draft/send is wired to services.draft_service.send_draft."""
-    sent = SendDraftResponse(message_id=SAMPLE_MESSAGE_ID, status="sent")
+    sent = SendDraftResponse(draft_id=SAMPLE_DRAFT_ID, status="queued")
     with patch("routes.drafts.send_draft_service", new=AsyncMock(return_value=sent)):
         response = client.post(
             "/draft/send",
             headers=caller_headers,
             params={"draft_id": str(SAMPLE_DRAFT_ID)},
         )
-    assert response.status_code == 200
-    assert SendDraftResponse.model_validate(response.json()).message_id == SAMPLE_MESSAGE_ID
+    assert response.status_code == 202
+    assert SendDraftResponse.model_validate(response.json()).draft_id == SAMPLE_DRAFT_ID
 
 
 def test_send_draft_returns_404_for_unknown_draft(client, caller_headers):

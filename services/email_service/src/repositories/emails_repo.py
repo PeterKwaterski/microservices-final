@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import Select, and_, func, or_, select
@@ -6,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import EmailBody, EmailSummary, ProviderThreadKey, Thread
 from providers.types import IngestedMessage
+from services.ingest_types import IngestChange
 
 
 @dataclass(frozen=True)
@@ -31,7 +33,10 @@ def apply_list_filters(
     folder: str | None,
     query: str | None,
 ) -> Select[tuple]:
-    stmt = stmt.where(EmailSummary.user_id == user_id)
+    stmt = stmt.where(
+        EmailSummary.user_id == user_id,
+        EmailSummary.deleted_at.is_(None),
+    )
 
     needs_body_join = folder is not None or bool(query)
     if needs_body_join:
@@ -106,7 +111,47 @@ async def resolve_thread_id(
 @dataclass(frozen=True)
 class UpsertIngestedResult:
     email_id: UUID
-    inserted: bool
+    change: IngestChange
+
+
+def _summary_fields_differ(existing: EmailSummary, message: IngestedMessage) -> bool:
+    return any(
+        [
+            existing.subject != message.subject,
+            existing.from_address != message.from_address,
+            existing.to_address != message.to_address,
+            existing.snippet != message.snippet,
+            existing.read != message.read,
+            existing.received_at != message.received_at,
+        ]
+    )
+
+
+def _body_fields_differ(body: EmailBody | None, message: IngestedMessage) -> bool:
+    if body is None:
+        return True
+    return any(
+        [
+            body.folder != message.folder,
+            body.cc != message.cc,
+            body.bcc != message.bcc,
+            body.body_text != message.body_text,
+            body.body_html != message.body_html,
+        ]
+    )
+
+
+async def _load_body(
+    session: AsyncSession,
+    user_id: str,
+    email_id: UUID,
+) -> EmailBody | None:
+    stmt = select(EmailBody).where(
+        EmailBody.user_id == user_id,
+        EmailBody.email_id == email_id,
+    )
+    result = await session.execute(stmt)
+    return result.scalar_one_or_none()
 
 
 async def upsert_ingested_message(
@@ -124,7 +169,45 @@ async def upsert_ingested_message(
         existing_result = await session.execute(existing_stmt)
         existing = existing_result.scalar_one_or_none()
         if existing is not None:
-            return UpsertIngestedResult(email_id=existing.email_id, inserted=False)
+            body = await _load_body(session, user_id, existing.email_id)
+            was_deleted = existing.deleted_at is not None
+            summary_changed = _summary_fields_differ(existing, message) or was_deleted
+            body_changed = _body_fields_differ(body, message)
+            if not summary_changed and not body_changed:
+                return UpsertIngestedResult(email_id=existing.email_id, change='unchanged')
+
+            if summary_changed:
+                existing.subject = message.subject
+                existing.from_address = message.from_address
+                existing.to_address = message.to_address
+                existing.snippet = message.snippet
+                existing.received_at = message.received_at
+                existing.read = message.read
+                if was_deleted:
+                    existing.deleted_at = None
+
+            if body_changed:
+                if body is None:
+                    session.add(
+                        EmailBody(
+                            user_id=user_id,
+                            email_id=existing.email_id,
+                            folder=message.folder,
+                            cc=message.cc,
+                            bcc=message.bcc,
+                            body_text=message.body_text,
+                            body_html=message.body_html,
+                        )
+                    )
+                else:
+                    body.folder = message.folder
+                    body.cc = message.cc
+                    body.bcc = message.bcc
+                    body.body_text = message.body_text
+                    body.body_html = message.body_html
+
+            await session.flush()
+            return UpsertIngestedResult(email_id=existing.email_id, change='updated')
 
     email_id = uuid4()
     summary = EmailSummary(
@@ -165,7 +248,34 @@ async def upsert_ingested_message(
         )
     )
     await session.flush()
-    return UpsertIngestedResult(email_id=email_id, inserted=True)
+    return UpsertIngestedResult(email_id=email_id, change='inserted')
+
+
+@dataclass(frozen=True)
+class SoftDeleteResult:
+    email_id: UUID | None
+    deleted: bool
+
+
+async def soft_delete_message(
+    session: AsyncSession,
+    user_id: str,
+    connection_mailbox_email: str,
+    provider_message_id: str,
+) -> SoftDeleteResult:
+    stmt = select(EmailSummary).where(
+        EmailSummary.user_id == user_id,
+        EmailSummary.connection_mailbox_email == connection_mailbox_email,
+        EmailSummary.provider_message_id == provider_message_id,
+        EmailSummary.deleted_at.is_(None),
+    )
+    result = await session.execute(stmt)
+    existing = result.scalar_one_or_none()
+    if existing is None:
+        return SoftDeleteResult(email_id=None, deleted=False)
+    existing.deleted_at = datetime.now(UTC)
+    await session.flush()
+    return SoftDeleteResult(email_id=existing.email_id, deleted=True)
 
 
 async def get_emails(
@@ -213,6 +323,7 @@ async def get_email(
     summary_stmt = select(EmailSummary, thread_id_expr.label("thread_id")).where(
         EmailSummary.user_id == user_id,
         EmailSummary.email_id == email_id,
+        EmailSummary.deleted_at.is_(None),
     )
     summary_result = await session.execute(summary_stmt)
     summary_row = summary_result.one_or_none()

@@ -5,7 +5,7 @@ import logging
 from config import KAFKA_BOOTSTRAP_SERVERS, OUTBOX_POLL_INTERVAL_SECONDS
 from db.session import async_session_factory, init_db
 from repositories.outbox_repo import fetch_unpublished_batch, mark_published
-from services.outbox_payloads import kafka_partition_key
+from services.outbox_payloads import kafka_partition_key, kafka_topic_for_event_type
 from worker.kafka.producer import close_producer, get_producer, publish_event
 
 logger = logging.getLogger(__name__)
@@ -20,9 +20,10 @@ async def relay_outbox_once() -> int:
         producer = await get_producer()
         for event in batch:
             key = kafka_partition_key(event.payload)
+            topic = kafka_topic_for_event_type(event.event_type)
             await publish_event(
                 producer,
-                topic=event.event_type,
+                topic=topic,
                 key=key,
                 value=json.dumps(event.payload).encode('utf-8'),
             )

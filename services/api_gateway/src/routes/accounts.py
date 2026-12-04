@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends
 
 from middleware.authentication import get_current_user
-from schemas.accounts import ConnectionListResponse, RegisterConnectionResponse
+from schemas.accounts import ConnectionListResponse, RegisterConnectionResponse, RevokeConnectionResponse
 from schemas.emails import UserContext
 from services.accounts_gateway import (
+    disconnect_account,
     finish_provider_callback,
     retrieve_connections,
     start_provider_authorize,
@@ -15,6 +16,14 @@ public_callback = APIRouter(prefix='/accounts', tags=['accounts'])
 
 router.include_router(protected)
 router.include_router(public_callback)
+
+
+@protected.delete('/{mailbox_email}', response_model=RevokeConnectionResponse)
+async def delete_account(
+    mailbox_email: str,
+    current_user: UserContext = Depends(get_current_user),
+):
+    return await disconnect_account(current_user, mailbox_email)
 
 
 @protected.get('')

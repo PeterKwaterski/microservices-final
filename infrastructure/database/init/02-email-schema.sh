@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS email_summaries (
     snippet TEXT,
     received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     read BOOLEAN NOT NULL DEFAULT false,
+    deleted_at TIMESTAMPTZ,
     PRIMARY KEY (user_id, email_id)
 );
 
@@ -105,6 +106,10 @@ CREATE TABLE IF NOT EXISTS drafts (
     body_html TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    send_status TEXT NOT NULL DEFAULT 'idle',
+    send_error TEXT,
+    sent_provider_message_id TEXT,
+    send_requested_at TIMESTAMPTZ,
     PRIMARY KEY (user_id, draft_id)
 );
 EOSQL

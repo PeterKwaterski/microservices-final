@@ -105,7 +105,7 @@ class GraphClient:
         expiration_datetime: str,
     ) -> dict:
         payload = {
-            'changeType': 'created',
+            'changeType': 'created,updated,deleted',
             'notificationUrl': notification_url,
             'resource': 'me/messages',
             'expirationDateTime': expiration_datetime,
@@ -118,3 +118,35 @@ class GraphClient:
         payload = {'expirationDateTime': expiration_datetime}
         data = await self.request('PATCH', f'/subscriptions/{subscription_id}', json=payload)
         return data if isinstance(data, dict) else {}
+
+    async def delete_subscription(self, subscription_id: str) -> None:
+        await self.request('DELETE', f'/subscriptions/{subscription_id}')
+
+    async def messages_delta(self, delta_link: str | None = None) -> dict:
+        path = delta_link if delta_link else '/me/messages/delta'
+        if delta_link and delta_link.startswith('http'):
+            data = await self.request('GET', delta_link)
+        else:
+            data = await self.request('GET', path)
+        return data if isinstance(data, dict) else {}
+
+    async def create_reply_draft(self, message_id: str) -> dict:
+        data = await self.request('POST', f'/me/messages/{message_id}/createReply')
+        return data if isinstance(data, dict) else {}
+
+    async def update_message(self, message_id: str, payload: dict[str, Any]) -> dict:
+        data = await self.request('PATCH', f'/me/messages/{message_id}', json=payload)
+        return data if isinstance(data, dict) else {}
+
+    async def send_message_by_id(self, message_id: str) -> None:
+        await self.request('POST', f'/me/messages/{message_id}/send')
+
+    async def list_recent_sent_messages(self, *, top: int = 5) -> list[dict]:
+        data = await self.request(
+            'GET',
+            '/me/mailFolders/sentitems/messages',
+            params={'$top': str(top), '$orderby': 'sentDateTime desc'},
+        )
+        if not isinstance(data, dict):
+            return []
+        return list(data.get('value', []) or [])

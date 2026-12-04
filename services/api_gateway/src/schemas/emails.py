@@ -60,8 +60,16 @@ class DraftResponse(BaseModel):
     status: Literal['created', 'updated']
 
 class SendDraftResponse(BaseModel):
-    message_id: UUID
+    draft_id: UUID
+    message_id: UUID | None = None
     status: Literal['queued', 'sent']
+
+
+class DraftSendStatusResponse(BaseModel):
+    draft_id: UUID
+    send_status: Literal['idle', 'queued', 'sent', 'failed']
+    send_error: Optional[str] = None
+    sent_provider_message_id: Optional[str] = None
 
 class UserContext(BaseModel):
     user_id: str

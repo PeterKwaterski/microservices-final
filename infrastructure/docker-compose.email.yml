@@ -47,6 +47,16 @@ services:
       - "8000:8000"
     command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
 
+  kafka-init:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.4
+    depends_on:
+      - redpanda
+    entrypoint: ["/bin/sh", "/scripts/init-topics.sh"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+    volumes:
+      - ./redpanda/init-topics.sh:/scripts/init-topics.sh:ro
+
   email-sync:
     build:
       context: ../services/email_service

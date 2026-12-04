@@ -24,7 +24,7 @@ class FernetSecretsCipher:
             raise ValueError('Failed to decrypt secret') from e
 
 
-cipher_instance: SecretsCipher | None = None
+_cipher_instance: SecretsCipher | None = None
 
 
 def cipher_key_from_env() -> bytes:

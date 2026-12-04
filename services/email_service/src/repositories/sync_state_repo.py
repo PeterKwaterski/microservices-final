@@ -47,6 +47,23 @@ async def upsert_sync_state(
     return row
 
 
+async def list_active_sync_states(session: AsyncSession) -> list[MailboxSyncState]:
+    stmt = select(MailboxSyncState)
+    result = await session.execute(stmt)
+    return list(result.scalars().all())
+
+
+async def clear_live_sync_fields(session: AsyncSession, sync_state: MailboxSyncState) -> None:
+    sync_state.gmail_history_id = None
+    sync_state.watch_expiration = None
+    sync_state.graph_subscription_id = None
+    sync_state.graph_delta_link = None
+    sync_state.graph_client_state = None
+    sync_state.subscription_expires_at = None
+    sync_state.last_error = None
+    await session.flush()
+
+
 async def list_expiring_subscriptions(
     session: AsyncSession,
     *,

@@ -33,3 +33,8 @@ class RegisterConnectionResponse(ConnectionSummary):
 
 class ConnectionListResponse(BaseModel):
     items: list[ConnectionSummary] = Field(default_factory=list)
+
+
+class RevokeConnectionResponse(BaseModel):
+    mailbox_email: EmailStr
+    status: ConnectionStatus = 'revoked'

@@ -5,6 +5,7 @@ from typing import Protocol
 from providers.types import (
     IngestedMessage,
     LiveSyncRegistration,
+    MailboxCatchUpResult,
     ProviderCapabilities,
     SendMessageRequest,
     SendMessageResult,
@@ -104,4 +105,28 @@ class MailProvider(Protocol):
         on_token_update: TokenUpdate,
         start_history_id: str,
     ) -> tuple[WebhookProcessResult, str | None]:
+        pass
+
+    async def catch_up_mailbox(
+        self,
+        *,
+        mailbox_email: str,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        gmail_history_id: str | None,
+        graph_delta_link: str | None,
+    ) -> MailboxCatchUpResult:
+        pass
+
+    async def teardown_live_sync(
+        self,
+        *,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        graph_subscription_id: str | None,
+    ) -> None:
         pass

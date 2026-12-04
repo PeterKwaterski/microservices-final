@@ -1,7 +1,7 @@
 from fastapi import HTTPException
 from fastapi.responses import RedirectResponse
 
-from clients.connections_client import list_connections, register_connection
+from clients.connections_client import list_connections, register_connection, revoke_connection
 from exceptions import UpstreamEmailError, code_status_map
 from oauth.provider_oauth import (
     OAuthTokenBundle,
@@ -11,7 +11,12 @@ from oauth.provider_oauth import (
     exchange_code,
     parse_oauth_state,
 )
-from schemas.accounts import ConnectionListResponse, RegisterConnectionPayload, RegisterConnectionResponse
+from schemas.accounts import (
+    ConnectionListResponse,
+    RegisterConnectionPayload,
+    RegisterConnectionResponse,
+    RevokeConnectionResponse,
+)
 from schemas.emails import UserContext
 
 
@@ -79,6 +84,14 @@ async def finish_provider_callback(
     payload = token_bundle_to_payload(provider, bundle)
     try:
         return await register_connection(headers, payload)
+    except UpstreamEmailError as e:
+        raise HTTPException(status_code=get_fastapi_status(e.status_code), detail=e.message) from e
+
+
+async def disconnect_account(user: UserContext, mailbox_email: str) -> RevokeConnectionResponse:
+    headers = outbound_headers(user)
+    try:
+        return await revoke_connection(headers, mailbox_email)
     except UpstreamEmailError as e:
         raise HTTPException(status_code=get_fastapi_status(e.status_code), detail=e.message) from e
 

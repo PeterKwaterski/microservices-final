@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import Draft, EmailConnection
 from middleware.internal_auth import CallerContext
-from repositories.connections_repo import list_connections, upsert_connection
+from repositories.connections_repo import get_connection, list_connections, revoke_connection, upsert_connection
 from repositories.emails_repo import get_email
 from schemas.connections import (
     ConnectionListResponse,
@@ -13,6 +13,7 @@ from schemas.connections import (
     ProviderName,
     RegisterConnectionRequest,
     RegisterConnectionResponse,
+    RevokeConnectionResponse,
 )
 from schemas.emails import DraftSendOverrides
 from services.connection_outbox import enqueue_connection_changed
@@ -53,6 +54,35 @@ async def register_connection(
     await session.commit()
     summary = to_connection_summary(row)
     return RegisterConnectionResponse(**summary.model_dump(), backfill_status='started')
+
+
+async def disconnect_mailbox(
+    caller: CallerContext,
+    session: AsyncSession,
+    mailbox_email: str,
+) -> RevokeConnectionResponse:
+    normalized = normalize_email(mailbox_email)
+    if not normalized:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Invalid mailbox email')
+
+    row = await get_connection(session, caller.user_id, normalized)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Connection not found')
+
+    connection = row.connection
+    if connection.status == 'revoked':
+        return RevokeConnectionResponse(mailbox_email=connection.mailbox_email, status='revoked')
+
+    await revoke_connection(session, caller.user_id, normalized)
+    await enqueue_connection_changed(
+        session,
+        user_id=caller.user_id,
+        mailbox_email=normalized,
+        provider=connection.provider,
+        event='unlinked',
+    )
+    await session.commit()
+    return RevokeConnectionResponse(mailbox_email=normalized, status='revoked')
 
 
 async def list_user_connections(

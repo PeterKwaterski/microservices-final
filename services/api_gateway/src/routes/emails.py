@@ -49,7 +49,7 @@ async def get_email_thread(id: str, current_user: UserContext=Depends(get_curren
     email_thread = await retrieve_thread(current_user, id)
     return email_thread
 
-@protected.post('/drafts/{draft_id}/send', response_model=SendDraftResponse)
+@protected.post('/drafts/{draft_id}/send', response_model=SendDraftResponse, status_code=202)
 async def send_draft(
     draft_id: str,
     current_user: UserContext = Depends(get_current_user),

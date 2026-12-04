@@ -63,9 +63,12 @@ def test_draft_response_status_literals():
 
 
 def test_send_draft_response_status_literals():
-    SendDraftResponse.model_validate({"message_id": SAMPLE_MESSAGE_ID, "status": "sent"})
+    SendDraftResponse.model_validate({"draft_id": SAMPLE_DRAFT_ID, "status": "queued"})
+    SendDraftResponse.model_validate(
+        {"draft_id": SAMPLE_DRAFT_ID, "message_id": SAMPLE_MESSAGE_ID, "status": "sent"}
+    )
     with pytest.raises(ValidationError):
-        SendDraftResponse.model_validate({"message_id": SAMPLE_MESSAGE_ID, "status": "pending"})
+        SendDraftResponse.model_validate({"draft_id": SAMPLE_DRAFT_ID, "status": "pending"})
 
 
 def test_user_context(sample_user):

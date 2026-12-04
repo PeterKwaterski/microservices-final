@@ -52,4 +52,13 @@ class LiveSyncRegistration:
 @dataclass(frozen=True)
 class WebhookProcessResult:
     message_ids: list[str] = field(default_factory=list)
+    deleted_message_ids: list[str] = field(default_factory=list)
     gmail_history_id: str | None = None
+
+
+@dataclass(frozen=True)
+class MailboxCatchUpResult:
+    message_ids: list[str] = field(default_factory=list)
+    deleted_message_ids: list[str] = field(default_factory=list)
+    gmail_history_id: str | None = None
+    graph_delta_link: str | None = None

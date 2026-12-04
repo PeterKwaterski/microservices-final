@@ -47,11 +47,12 @@ async def test_create_draft_persists_and_returns_created(sample_create_draft_bod
 
 
 @pytest.mark.asyncio
-async def test_send_draft_sends_and_returns_message_id():
+async def test_send_draft_queues_send():
     caller = CallerContext(user_id=USER_ID, email=None, authorization=None)
     session = MagicMock()
+    session.commit = AsyncMock()
     draft = MagicMock()
-    expected = SendDraftResponse(message_id=SAMPLE_MESSAGE_ID, status="sent")
+    draft.send_status = 'idle'
 
     with (
         patch(
@@ -59,14 +60,18 @@ async def test_send_draft_sends_and_returns_message_id():
             new=AsyncMock(return_value=draft),
         ),
         patch(
-            "services.draft_service.queue_draft_send",
-            new=AsyncMock(return_value=expected),
+            "services.draft_service.mark_draft_send_queued",
+            new=AsyncMock(),
+        ),
+        patch(
+            "services.draft_service.enqueue_draft_send",
+            new=AsyncMock(),
         ),
     ):
         result = await send_draft(caller, session, SAMPLE_DRAFT_ID)
 
-    assert result.status == "sent"
-    assert result.message_id == SAMPLE_MESSAGE_ID
+    assert result.status == "queued"
+    assert result.draft_id == SAMPLE_DRAFT_ID
 
 
 @pytest.mark.asyncio

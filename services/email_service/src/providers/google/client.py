@@ -147,12 +147,55 @@ class GmailClient:
             return (
                 self._service.users()
                 .history()
-                .list(userId='me', startHistoryId=start_history_id, historyTypes=['messageAdded'])
+                .list(
+                    userId='me',
+                    startHistoryId=start_history_id,
+                    historyTypes=[
+                        'messageAdded',
+                        'messageDeleted',
+                        'labelAdded',
+                        'labelRemoved',
+                    ],
+                )
                 .execute()
             )
 
         try:
             return await run_sync(_history)
+        except HttpError as e:
+            raise map_http_error(e) from e
+
+    async def stop_mailbox_watch(self) -> None:
+        def _stop() -> None:
+            self._service.users().stop(userId='me').execute()
+
+        try:
+            await run_sync(_stop)
+        except HttpError as e:
+            raise map_http_error(e) from e
+
+    async def send_raw_with_thread(
+        self,
+        raw_message: bytes,
+        *,
+        thread_id: str | None = None,
+    ) -> str:
+        encoded = base64.urlsafe_b64encode(raw_message).decode('ascii')
+
+        def send() -> str:
+            body: dict = {'raw': encoded}
+            if thread_id:
+                body['threadId'] = thread_id
+            response = (
+                self._service.users()
+                .messages()
+                .send(userId='me', body=body)
+                .execute()
+            )
+            return response['id']
+
+        try:
+            return await run_sync(send)
         except HttpError as e:
             raise map_http_error(e) from e
 
@@ -165,6 +208,8 @@ def build_mime_message(
     subject: str,
     body_text: str,
     body_html: str | None,
+    in_reply_to: str | None = None,
+    references: str | None = None,
 ) -> bytes:
     msg = EmailMessage()
     msg['To'] = to
@@ -173,6 +218,10 @@ def build_mime_message(
     if bcc:
         msg['Bcc'] = bcc
     msg['Subject'] = subject
+    if in_reply_to:
+        msg['In-Reply-To'] = in_reply_to
+    if references:
+        msg['References'] = references
     if body_html:
         msg.set_content(body_text)
         msg.add_alternative(body_html, subtype='html')
