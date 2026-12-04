@@ -53,6 +53,7 @@ class DraftSendOverrides(BaseModel):
     subject: Optional[str] = None
     body_text: Optional[str] = None
     body_html: Optional[str] = None
+    mailbox_email: Optional[str] = None
 
 class DraftResponse(BaseModel):
     draft_id: UUID

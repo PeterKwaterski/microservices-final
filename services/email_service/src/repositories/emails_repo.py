@@ -1,10 +1,11 @@
 from dataclasses import dataclass
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import EmailBody, EmailSummary, Thread
+from db.models import EmailBody, EmailSummary, ProviderThreadKey, Thread
+from providers.types import IngestedMessage
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,101 @@ def thread_id_expression():
         .scalar_subquery()
     )
     return func.coalesce(thread_id_subq, EmailSummary.email_id)
+
+
+async def resolve_thread_id(
+    session: AsyncSession,
+    user_id: str,
+    connection_mailbox_email: str,
+    provider_thread_key: str | None,
+) -> UUID:
+    if not provider_thread_key:
+        return uuid4()
+    stmt = select(ProviderThreadKey).where(
+        ProviderThreadKey.user_id == user_id,
+        ProviderThreadKey.connection_mailbox_email == connection_mailbox_email,
+        ProviderThreadKey.provider_thread_key == provider_thread_key,
+    )
+    result = await session.execute(stmt)
+    existing = result.scalar_one_or_none()
+    if existing is not None:
+        return existing.thread_id
+    thread_id = uuid4()
+    session.add(
+        ProviderThreadKey(
+            user_id=user_id,
+            connection_mailbox_email=connection_mailbox_email,
+            provider_thread_key=provider_thread_key,
+            thread_id=thread_id,
+        )
+    )
+    await session.flush()
+    return thread_id
+
+
+@dataclass(frozen=True)
+class UpsertIngestedResult:
+    email_id: UUID
+    inserted: bool
+
+
+async def upsert_ingested_message(
+    session: AsyncSession,
+    user_id: str,
+    connection_mailbox_email: str,
+    message: IngestedMessage,
+) -> UpsertIngestedResult:
+    if message.provider_message_id:
+        existing_stmt = select(EmailSummary).where(
+            EmailSummary.user_id == user_id,
+            EmailSummary.connection_mailbox_email == connection_mailbox_email,
+            EmailSummary.provider_message_id == message.provider_message_id,
+        )
+        existing_result = await session.execute(existing_stmt)
+        existing = existing_result.scalar_one_or_none()
+        if existing is not None:
+            return UpsertIngestedResult(email_id=existing.email_id, inserted=False)
+
+    email_id = uuid4()
+    summary = EmailSummary(
+        user_id=user_id,
+        email_id=email_id,
+        connection_mailbox_email=connection_mailbox_email,
+        provider_message_id=message.provider_message_id,
+        subject=message.subject,
+        from_address=message.from_address,
+        to_address=message.to_address,
+        snippet=message.snippet,
+        received_at=message.received_at,
+        read=message.read,
+    )
+    session.add(summary)
+    session.add(
+        EmailBody(
+            user_id=user_id,
+            email_id=email_id,
+            folder=message.folder,
+            cc=message.cc,
+            bcc=message.bcc,
+            body_text=message.body_text,
+            body_html=message.body_html,
+        )
+    )
+    thread_id = await resolve_thread_id(
+        session,
+        user_id,
+        connection_mailbox_email,
+        message.provider_thread_key,
+    )
+    session.add(
+        Thread(
+            user_id=user_id,
+            thread_id=thread_id,
+            email_id=email_id,
+        )
+    )
+    await session.flush()
+    return UpsertIngestedResult(email_id=email_id, inserted=True)
 
 
 async def get_emails(

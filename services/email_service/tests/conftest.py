@@ -17,6 +17,10 @@ from tests.constants import (
 
 os.environ.setdefault("ASYNC_DB_URL", "postgresql+asyncpg://user:pass@localhost:5432/email_db")
 
+from cryptography.fernet import Fernet
+
+os.environ.setdefault("TOKEN_ENCRYPTION_KEY", Fernet.generate_key().decode("ascii"))
+
 
 @pytest.fixture(autouse=True)
 def noop_db_lifecycle(monkeypatch):

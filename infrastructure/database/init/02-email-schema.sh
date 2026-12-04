@@ -4,14 +4,23 @@ set -euo pipefail
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "email_db" << 'EOSQL'
 CREATE TABLE IF NOT EXISTS email_connections (
     user_id TEXT NOT NULL,
-    provider_key TEXT NOT NULL,
+    mailbox_email TEXT NOT NULL,
     provider TEXT NOT NULL CHECK (provider IN ('microsoft', 'google')),
-    PRIMARY KEY (user_id, provider_key)
+    status TEXT NOT NULL DEFAULT 'active',
+    encrypted_refresh_token TEXT NOT NULL,
+    encrypted_access_token TEXT,
+    access_token_expires_at TIMESTAMPTZ,
+    provider_account_id TEXT,
+    backfill_completed_at TIMESTAMPTZ,
+    backfill_error TEXT,
+    PRIMARY KEY (user_id, mailbox_email)
 );
 
 CREATE TABLE IF NOT EXISTS email_summaries (
     user_id TEXT NOT NULL,
     email_id UUID NOT NULL DEFAULT gen_random_uuid(),
+    connection_mailbox_email TEXT,
+    provider_message_id TEXT,
     subject TEXT,
     from_address TEXT,
     "to" TEXT,
@@ -20,6 +29,10 @@ CREATE TABLE IF NOT EXISTS email_summaries (
     read BOOLEAN NOT NULL DEFAULT false,
     PRIMARY KEY (user_id, email_id)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS email_summaries_provider_message_uq
+    ON email_summaries (user_id, connection_mailbox_email, provider_message_id)
+    WHERE provider_message_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS emails (
     user_id TEXT NOT NULL,
@@ -39,6 +52,14 @@ CREATE TABLE IF NOT EXISTS threads (
     email_id UUID NOT NULL,
     PRIMARY KEY (user_id, thread_id, email_id),
     FOREIGN KEY (user_id, email_id) REFERENCES email_summaries (user_id, email_id)
+);
+
+CREATE TABLE IF NOT EXISTS provider_thread_keys (
+    user_id TEXT NOT NULL,
+    connection_mailbox_email TEXT NOT NULL,
+    provider_thread_key TEXT NOT NULL,
+    thread_id UUID NOT NULL,
+    PRIMARY KEY (user_id, connection_mailbox_email, provider_thread_key)
 );
 
 CREATE TABLE IF NOT EXISTS drafts (

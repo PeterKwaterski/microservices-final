@@ -1,0 +1,148 @@
+import asyncio
+import base64
+from datetime import UTC, datetime
+from email.message import EmailMessage
+from functools import partial
+
+from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
+from googleapiclient.discovery import build
+from googleapiclient.errors import HttpError
+
+from config import GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+from providers.errors import ProviderAuthError, ProviderError, ProviderRateLimitError
+
+GMAIL_SCOPES = ['https://mail.google.com/']
+
+
+def credentials(refresh_token: str, access_token: str | None) -> Credentials:
+    if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
+        raise ProviderError('Google OAuth client credentials are not configured')
+    return Credentials(
+        token=access_token,
+        refresh_token=refresh_token,
+        token_uri='https://oauth2.googleapis.com/token',
+        client_id=GOOGLE_CLIENT_ID,
+        client_secret=GOOGLE_CLIENT_SECRET,
+        scopes=GMAIL_SCOPES,
+    )
+
+
+async def run_sync(func, *args, **kwargs):
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, partial(func, *args, **kwargs))
+
+
+def map_http_error(error: HttpError) -> ProviderError:
+    status = getattr(error.resp, 'status', None)
+    if status in {401, 403}:
+        return ProviderAuthError(str(error))
+    if status == 429:
+        return ProviderRateLimitError(str(error))
+    return ProviderError(str(error))
+
+
+class GmailClient:
+    def __init__(self, credentials: Credentials) -> None:
+        self._credentials = credentials
+        self._service = build('gmail', 'v1', credentials=credentials, cache_discovery=False)
+
+    @classmethod
+    def from_tokens(cls, refresh_token: str, access_token: str | None) -> GmailClient:
+        return cls(credentials(refresh_token, access_token))
+
+    async def refresh_if_needed(self) -> tuple[str | None, datetime | None, str | None]:
+        def refresh() -> tuple[str | None, datetime | None, str | None]:
+            if self._credentials.valid and self._credentials.token:
+                expiry = self._credentials.expiry
+                if expiry and expiry.tzinfo is None:
+                    expiry = expiry.replace(tzinfo=UTC)
+                return self._credentials.token, expiry, None
+            self._credentials.refresh(Request())
+            expiry = self._credentials.expiry
+            if expiry and expiry.tzinfo is None:
+                expiry = expiry.replace(tzinfo=UTC)
+            return self._credentials.token, expiry, self._credentials.refresh_token
+
+        try:
+            return await run_sync(refresh)
+        except Exception as e:
+            raise ProviderAuthError(f'Gmail token refresh failed: {e}') from e
+
+    async def list_labels(self) -> list[tuple[str, str]]:
+        def _list() -> list[tuple[str, str]]:
+            response = self._service.users().labels().list(userId='me').execute()
+            labels = response.get('labels', [])
+            return [(item['id'], item.get('name', item['id'])) for item in labels]
+
+        try:
+            return await run_sync(_list)
+        except HttpError as e:
+            raise map_http_error(e) from e
+
+    async def list_message_ids(self, label_id: str, page_token: str | None = None) -> dict:
+        def _list() -> dict:
+            kwargs: dict = {'userId': 'me', 'labelIds': [label_id], 'maxResults': 100}
+            if page_token:
+                kwargs['pageToken'] = page_token
+            return self._service.users().messages().list(**kwargs).execute()
+
+        try:
+            return await run_sync(_list)
+        except HttpError as e:
+            raise map_http_error(e) from e
+
+    async def get_message(self, message_id: str) -> dict:
+        def get() -> dict:
+            return (
+                self._service.users()
+                .messages()
+                .get(userId='me', id=message_id, format='full')
+                .execute()
+            )
+
+        try:
+            return await run_sync(get)
+        except HttpError as e:
+            raise map_http_error(e) from e
+
+    async def send_raw(self, raw_message: bytes) -> str:
+        encoded = base64.urlsafe_b64encode(raw_message).decode('ascii')
+
+        def send() -> str:
+            response = (
+                self._service.users()
+                .messages()
+                .send(userId='me', body={'raw': encoded})
+                .execute()
+            )
+            return response['id']
+
+        try:
+            return await run_sync(send)
+        except HttpError as e:
+            raise map_http_error(e) from e
+
+
+def build_mime_message(
+    *,
+    to: str,
+    cc: str | None,
+    bcc: str | None,
+    subject: str,
+    body_text: str,
+    body_html: str | None,
+) -> bytes:
+    msg = EmailMessage()
+    msg['To'] = to
+    if cc:
+        msg['Cc'] = cc
+    if bcc:
+        msg['Bcc'] = bcc
+    msg['Subject'] = subject
+    if body_html:
+        msg.set_content(body_text)
+        msg.add_alternative(body_html, subtype='html')
+    else:
+        msg.set_content(body_text)
+    return msg.as_bytes()

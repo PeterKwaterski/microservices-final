@@ -1,0 +1,98 @@
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx2
+import msal
+
+from config import MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET, MICROSOFT_TENANT_ID
+from providers.errors import ProviderAuthError, ProviderError, ProviderRateLimitError
+
+GRAPH_BASE = 'https://graph.microsoft.com/v1.0'
+GRAPH_SCOPES = ['https://graph.microsoft.com/Mail.ReadWrite', 'https://graph.microsoft.com/User.Read']
+
+
+class GraphClient:
+    def __init__(self, access_token: str) -> None:
+        self._access_token = access_token
+
+    @staticmethod
+    def authority() -> str:
+        return f'https://login.microsoftonline.com/{MICROSOFT_TENANT_ID}'
+
+    @classmethod
+    def acquire_token_from_refresh(cls, refresh_token: str) -> tuple[str, datetime | None, str | None]:
+        if not MICROSOFT_CLIENT_ID or not MICROSOFT_CLIENT_SECRET:
+            raise ProviderError('Microsoft OAuth client credentials are not configured')
+        app = msal.ConfidentialClientApplication(
+            MICROSOFT_CLIENT_ID,
+            authority=cls.authority(),
+            client_credential=MICROSOFT_CLIENT_SECRET,
+        )
+        result = app.acquire_token_by_refresh_token(refresh_token, scopes=GRAPH_SCOPES)
+        if 'access_token' not in result:
+            raise ProviderAuthError(result.get('error_description') or 'Microsoft token refresh failed')
+        expires_in = result.get('expires_in')
+        expiry = None
+        if expires_in is not None:
+            expiry = datetime.now(UTC) + timedelta(seconds=int(expires_in))
+        new_refresh = result.get('refresh_token')
+        return result['access_token'], expiry, new_refresh
+
+    def headers(self) -> dict[str, str]:
+        return {'Authorization': f'Bearer {self._access_token}'}
+
+    async def request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict | None = None,
+        json: dict | None = None,
+    ) -> dict | list | None:
+        url = path if path.startswith('http') else f'{GRAPH_BASE}{path}'
+        timeout = httpx2.Timeout(60.0)
+        async with httpx2.AsyncClient(timeout=timeout) as client:
+            response = await client.request(method, url, headers=self._headers(), params=params, json=json)
+        if response.status_code in {401, 403}:
+            raise ProviderAuthError(response.text)
+        if response.status_code == 429:
+            raise ProviderRateLimitError(response.text)
+        if response.status_code >= 400:
+            raise ProviderError(response.text, retryable=response.status_code >= 500)
+        if response.status_code == 204:
+            return None
+        return response.json()
+
+    async def list_mail_folders(self) -> list[dict]:
+        folders: list[dict] = []
+
+        async def _walk(path: str) -> None:
+            data = await self._request('GET', path)
+            if not isinstance(data, dict):
+                return
+            for item in data.get('value', []) or []:
+                folders.append(item)
+                child_count = item.get('childFolderCount') or 0
+                if child_count:
+                    await _walk(f"/me/mailFolders/{item['id']}/childFolders")
+
+        await _walk('/me/mailFolders')
+        return folders
+
+    async def list_messages_page(self, folder_id: str, url: str | None = None) -> dict:
+        if url:
+            data = await self._request('GET', url)
+        else:
+            data = await self._request(
+                'GET',
+                f'/me/mailFolders/{folder_id}/messages',
+                params={'$top': '50'},
+            )
+        return data if isinstance(data, dict) else {}
+
+    async def get_message(self, message_id: str) -> dict:
+        data = await self._request('GET', f'/me/messages/{message_id}')
+        return data if isinstance(data, dict) else {}
+
+    async def send_mail(self, payload: dict[str, Any]) -> None:
+        await self._request('POST', '/me/sendMail', json=payload)

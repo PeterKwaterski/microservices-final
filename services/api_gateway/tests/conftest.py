@@ -82,7 +82,7 @@ def sample_thread(sample_email_detail) -> dict:
 def sample_send_draft_response() -> dict:
     return {
         "message_id": SAMPLE_MESSAGE_ID,
-        "status": "queued",
+        "status": "sent",
     }
 
 

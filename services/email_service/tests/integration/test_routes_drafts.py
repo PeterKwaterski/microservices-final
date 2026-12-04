@@ -31,7 +31,7 @@ def test_send_draft_requires_draft_id(client, caller_headers):
 
 def test_send_draft_wireup_calls_service(client, caller_headers):
     """Fails until POST /draft/send is wired to services.draft_service.send_draft."""
-    sent = SendDraftResponse(message_id=SAMPLE_MESSAGE_ID, status="queued")
+    sent = SendDraftResponse(message_id=SAMPLE_MESSAGE_ID, status="sent")
     with patch("routes.drafts.send_draft_service", new=AsyncMock(return_value=sent)):
         response = client.post(
             "/draft/send",

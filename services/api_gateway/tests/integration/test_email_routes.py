@@ -85,7 +85,7 @@ def test_send_draft_returns_send_response(client, upstream_url, sample_send_draf
     assert response.status_code == 200
     body = response.json()
     assert body["message_id"] == SAMPLE_MESSAGE_ID
-    assert body["status"] == "queued"
+    assert body["status"] == "sent"
 
 
 def test_list_emails_upstream_404_maps_to_client_error(client, upstream_url, httpx2_mock):

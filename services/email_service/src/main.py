@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from db.session import init_db, close_db
 from routes.emails import router as email_router
 from routes.drafts import router as draft_router
+from routes.connections import router as connections_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -18,4 +19,5 @@ app = FastAPI(lifespan=lifespan)
 
 app.include_router(email_router)
 app.include_router(draft_router)
+app.include_router(connections_router)
 

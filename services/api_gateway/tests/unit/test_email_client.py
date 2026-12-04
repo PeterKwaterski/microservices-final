@@ -119,7 +119,7 @@ async def test_send_draft_success(patch_client_config, sample_send_draft_respons
     overrides = DraftSendOverrides(subject="Re: Hi")
     result = await email_clinet.send_draft(_headers(), "draft-1", overrides)
     assert result.message_id == UUID(SAMPLE_MESSAGE_ID)
-    assert result.status == "queued"
+    assert result.status == "sent"
     assert route.calls[0].request.url.params["draft_id"] == "draft-1"
 
 

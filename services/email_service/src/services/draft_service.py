@@ -54,5 +54,4 @@ async def send_draft(
         draft = await update_draft_fields(session, caller.user_id, draft_id, overrides)
         assert draft is not None
         await session.commit()
-    response = await queue_draft_send(caller, session, draft)
-    return response
+    return await queue_draft_send(caller, session, draft, overrides)

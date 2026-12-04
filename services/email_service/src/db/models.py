@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, ForeignKeyConstraint, Text, func, text
+from sqlalchemy import Boolean, DateTime, ForeignKeyConstraint, Index, Text, func, text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -12,8 +12,37 @@ class Base(DeclarativeBase):
     pass
 
 
+class EmailConnection(Base):
+    __tablename__ = 'email_connections'
+
+    user_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    mailbox_email: Mapped[str] = mapped_column(Text, primary_key=True)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'active'"))
+    encrypted_refresh_token: Mapped[str] = mapped_column(Text, nullable=False)
+    encrypted_access_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+    access_token_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    provider_account_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    backfill_completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    backfill_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 class EmailSummary(Base):
     __tablename__ = 'email_summaries'
+    __table_args__ = (
+        Index(
+            'email_summaries_provider_message_uq',
+            'user_id',
+            'connection_mailbox_email',
+            'provider_message_id',
+            unique=True,
+            postgresql_where=text('provider_message_id IS NOT NULL'),
+        ),
+    )
 
     user_id: Mapped[str] = mapped_column(Text, primary_key=True)
     email_id: Mapped[UUID] = mapped_column(
@@ -29,6 +58,8 @@ class EmailSummary(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     read: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
+    connection_mailbox_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    provider_message_id: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     body: Mapped[EmailBody | None] = relationship(back_populates='summary', uselist=False)
 
@@ -51,6 +82,15 @@ class EmailBody(Base):
     body_html: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     summary: Mapped[EmailSummary] = relationship(back_populates='body', uselist=False)
+
+
+class ProviderThreadKey(Base):
+    __tablename__ = 'provider_thread_keys'
+
+    user_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    connection_mailbox_email: Mapped[str] = mapped_column(Text, primary_key=True)
+    provider_thread_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    thread_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
 
 
 class Thread(Base):
