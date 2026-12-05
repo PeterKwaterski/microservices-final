@@ -1,9 +1,16 @@
 include:
   - path: docker-compose.email.yml
+  - path: docker-compose.context.yml
   - path: docker-compose.gateway.yml
   - path: docker-compose.frontend.yml
 
 services:
+  agent-orchestrator:
+    depends_on:
+      - email-api
+      - redpanda
+      - context-service
+
   api-gateway:
     environment:
       EMAIL_SERVICE_URL: http://email-api:8000

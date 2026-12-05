@@ -37,14 +37,27 @@ async def retry_single_failure(item: AgentFailureResponse) -> None:
         else:
             email = await email_client.get_email(caller, email_id)
             from clients.llm.openai_provider import get_llm_provider
-            from services.classify import classify_email
+            from services.classify import classify_and_extract_email
+            from services.context_flow import fetch_context_for_email, publish_proposed_facts
 
-            classification = await classify_email(get_llm_provider(), email)
+            llm = get_llm_provider()
+            context = await fetch_context_for_email(caller, email)
+            result = await classify_and_extract_email(
+                llm, email, prompt_block=context.prompt_block
+            )
+            await publish_proposed_facts(
+                caller,
+                source='email_ingest',
+                source_id=str(email_id),
+                facts=result.proposed_facts,
+                mailbox_email=mailbox_email,
+            )
             await apply_category_actions(
                 caller,
                 email_id,
-                classification.category,
+                result.category,
                 event_payload=payload,
+                mailbox_email=mailbox_email,
             )
         await email_client.resolve_failure(failure_id)
     except Exception:

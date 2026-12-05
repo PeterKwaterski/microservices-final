@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 EMAIL_SERVICE_URL = os.getenv('EMAIL_SERVICE_URL', 'http://localhost:8000')
+CONTEXT_SERVICE_URL = os.getenv('CONTEXT_SERVICE_URL', 'http://localhost:8003')
 TIMEOUT = os.getenv('TIMEOUT', '30')
 
 KAFKA_BOOTSTRAP_SERVERS = os.getenv('KAFKA_BOOTSTRAP_SERVERS', 'localhost:9092')
@@ -12,6 +13,9 @@ KAFKA_TOPIC_MESSAGE_INGESTED = os.getenv(
     'KAFKA_TOPIC_MESSAGE_INGESTED', 'mail.message.ingested'
 )
 KAFKA_CONSUMER_GROUP = os.getenv('KAFKA_CONSUMER_GROUP', 'agent-orchestrator')
+KAFKA_TOPIC_CONTEXT_FACTS_PROPOSED = os.getenv(
+    'KAFKA_TOPIC_CONTEXT_FACTS_PROPOSED', 'context.facts.proposed'
+)
 
 OPENAI_API_KEY = os.getenv('OPENAI_API_KEY')
 OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4.1-mini')

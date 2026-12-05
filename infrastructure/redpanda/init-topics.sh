@@ -10,6 +10,7 @@ mail.message.updated
 mail.message.deleted
 mail.draft.send
 mail.draft.send.dlq
+context.facts.proposed
 "
 
 for topic in $topics; do

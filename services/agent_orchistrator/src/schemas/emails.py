@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from schemas.context import ProposedFact
+
 
 AgentMoveCategory = Literal['junk', 'needs_attention', 'draft_ready']
 MailCategory = Literal['junk', 'needs_attention', 'draft_ready']
@@ -71,6 +73,11 @@ class MoveMessageResponse(BaseModel):
 
 class ClassificationResult(BaseModel):
     category: MailCategory
+
+
+class ClassifyAndExtractResult(BaseModel):
+    category: MailCategory
+    proposed_facts: list[ProposedFact] = Field(default_factory=list)
 
 
 class IngestedEventPayload(BaseModel):

@@ -89,6 +89,8 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
       OPENAI_CLASSIFY_MODEL: ${OPENAI_CLASSIFY_MODEL:-}
+      CONTEXT_SERVICE_URL: http://context-service:8003
+      KAFKA_TOPIC_CONTEXT_FACTS_PROPOSED: context.facts.proposed
     depends_on:
       - email-api
       - redpanda

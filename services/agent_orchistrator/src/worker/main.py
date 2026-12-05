@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from config import RETRY_POLL_INTERVAL_SECONDS, WORKER_HOST, WORKER_PORT
 from routes.drafts import router as drafts_router
 from worker.kafka.message_ingested_consumer import run_message_ingested_consumer
+from worker.kafka.producer import close_producer
 from worker.jobs.retry_failures import run_failure_retry_sweep
 
 logging.basicConfig(level=logging.INFO)
@@ -41,6 +42,7 @@ async def lifespan(app: FastAPI):
     stop_event.set()
     for task in tasks:
         await task
+    await close_producer()
 
 
 def create_app() -> FastAPI:

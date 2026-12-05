@@ -6,8 +6,13 @@ from clients.email_client import EmailClientError
 from clients.llm.openai_provider import get_llm_provider
 from middleware.internal_auth import CallerContext
 from schemas.emails import AgentFailureUpsertRequest, IngestedEventPayload, MailCategory
-from services.classify import classify_email
-from services.draft import generate_draft_for_thread
+from services.classify import classify_and_extract_email
+from services.context_flow import (
+    fetch_context_for_email,
+    fetch_context_for_thread,
+    publish_proposed_facts,
+)
+from services.draft import extract_facts_for_thread, generate_draft_for_thread
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +54,7 @@ async def apply_category_actions(
     category: MailCategory,
     *,
     event_payload: dict,
+    mailbox_email: str | None,
 ) -> None:
     if category == 'needs_attention':
         return
@@ -60,9 +66,22 @@ async def apply_category_actions(
         raise EmailClientError('thread empty', 404)
     reply_id = thread.messages[-1].summary.email_id
     llm = get_llm_provider()
-    content = await generate_draft_for_thread(llm, thread, reply_id)
+    context = await fetch_context_for_thread(caller, thread)
+    content = await generate_draft_for_thread(
+        llm, thread, reply_id, prompt_block=context.prompt_block
+    )
     await email_client.store_draft(caller, thread.thread_id, content)
     await email_client.move_email(caller, email_id, 'draft_ready')
+    facts = await extract_facts_for_thread(
+        llm, thread, prompt_block=context.prompt_block
+    )
+    await publish_proposed_facts(
+        caller,
+        source='draft_generation',
+        source_id=str(thread.thread_id),
+        facts=facts,
+        mailbox_email=mailbox_email,
+    )
 
 
 async def process_ingested_event(raw: dict) -> None:
@@ -77,12 +96,23 @@ async def process_ingested_event(raw: dict) -> None:
     try:
         email = await email_client.get_email(caller, email_id)
         llm = get_llm_provider()
-        classification = await classify_email(llm, email)
+        context = await fetch_context_for_email(caller, email)
+        result = await classify_and_extract_email(
+            llm, email, prompt_block=context.prompt_block
+        )
+        await publish_proposed_facts(
+            caller,
+            source='email_ingest',
+            source_id=str(email_id),
+            facts=result.proposed_facts,
+            mailbox_email=payload.mailbox_email,
+        )
         await apply_category_actions(
             caller,
             email_id,
-            classification.category,
+            result.category,
             event_payload=event_dict,
+            mailbox_email=payload.mailbox_email,
         )
     except Exception as e:
         logger.exception('ingested pipeline failed email_id=%s', email_id)

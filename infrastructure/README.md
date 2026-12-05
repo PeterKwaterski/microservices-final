@@ -25,6 +25,8 @@
 | Email API | 8000 |
 | Email sync (webhooks) | 8001 |
 | Agent orchestrator | 8002 |
+| Context service | 8003 |
+| Postgres (context) | 5434 |
 | Redpanda Kafka | 9092 |
 | Postgres (email) | 5433 |
 
