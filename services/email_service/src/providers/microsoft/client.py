@@ -141,6 +141,34 @@ class GraphClient:
     async def send_message_by_id(self, message_id: str) -> None:
         await self.request('POST', f'/me/messages/{message_id}/send')
 
+    async def create_mail_folder(self, display_name: str, parent_folder_id: str | None = None) -> dict:
+        path = (
+            f'/me/mailFolders/{parent_folder_id}/childFolders'
+            if parent_folder_id
+            else '/me/mailFolders'
+        )
+        data = await self.request('POST', path, json={'displayName': display_name})
+        return data if isinstance(data, dict) else {}
+
+    async def ensure_mail_folder(self, display_name: str) -> str:
+        for folder in await self.list_mail_folders():
+            if folder.get('displayName') == display_name:
+                folder_id = folder.get('id')
+                if folder_id:
+                    return folder_id
+        created = await self.create_mail_folder(display_name)
+        folder_id = created.get('id')
+        if not folder_id:
+            raise ProviderError(f'Failed to create mail folder {display_name}')
+        return folder_id
+
+    async def move_message_to_folder(self, message_id: str, destination_folder_id: str) -> None:
+        await self.request(
+            'POST',
+            f'/me/messages/{message_id}/move',
+            json={'destinationId': destination_folder_id},
+        )
+
     async def list_recent_sent_messages(self, *, top: int = 5) -> list[dict]:
         data = await self.request(
             'GET',

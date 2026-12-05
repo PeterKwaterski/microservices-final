@@ -9,6 +9,7 @@ from providers.types import (
     IngestedMessage,
     LiveSyncRegistration,
     MailboxCatchUpResult,
+    MoveMessageResult,
     ProviderCapabilities,
     SendMessageRequest,
     SendMessageResult,
@@ -132,6 +133,26 @@ class MicrosoftMailProvider:
         if not provider_message_id:
             raise ValueError('Could not resolve sent message id from Microsoft Graph')
         return SendMessageResult(provider_message_id=provider_message_id)
+
+    async def move_message(
+        self,
+        *,
+        mailbox_email: str,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        provider_message_id: str,
+        target_folder_name: str,
+        remove_from_inbox: bool = False,
+    ) -> MoveMessageResult:
+        del mailbox_email, remove_from_inbox
+        client = await self.client_with_refresh(
+            refresh_token, access_token, access_token_expires_at, on_token_update
+        )
+        folder_id = await client.ensure_mail_folder(target_folder_name)
+        await client.move_message_to_folder(provider_message_id, folder_id)
+        return MoveMessageResult(folder=target_folder_name)
 
     async def register_live_sync(
         self,

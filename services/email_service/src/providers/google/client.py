@@ -69,6 +69,60 @@ class GmailClient:
         except Exception as e:
             raise ProviderAuthError(f'Gmail token refresh failed: {e}') from e
 
+    async def create_label(self, name: str) -> str:
+        def _create() -> str:
+            response = (
+                self._service.users()
+                .labels()
+                .create(
+                    userId='me',
+                    body={
+                        'name': name,
+                        'labelListVisibility': 'labelShow',
+                        'messageListVisibility': 'show',
+                    },
+                )
+                .execute()
+            )
+            return response['id']
+
+        try:
+            return await run_sync(_create)
+        except HttpError as e:
+            raise map_http_error(e) from e
+
+    async def modify_message_labels(
+        self,
+        message_id: str,
+        *,
+        add_label_ids: list[str] | None = None,
+        remove_label_ids: list[str] | None = None,
+    ) -> None:
+        body: dict = {}
+        if add_label_ids:
+            body['addLabelIds'] = add_label_ids
+        if remove_label_ids:
+            body['removeLabelIds'] = remove_label_ids
+
+        def _modify() -> None:
+            self._service.users().messages().modify(
+                userId='me',
+                id=message_id,
+                body=body,
+            ).execute()
+
+        try:
+            await run_sync(_modify)
+        except HttpError as e:
+            raise map_http_error(e) from e
+
+    async def ensure_user_label_id(self, display_name: str) -> str:
+        labels = await self.list_labels()
+        for label_id, label_name in labels:
+            if label_name == display_name:
+                return label_id
+        return await self.create_label(display_name)
+
     async def list_labels(self) -> list[tuple[str, str]]:
         def _list() -> list[tuple[str, str]]:
             response = self._service.users().labels().list(userId='me').execute()

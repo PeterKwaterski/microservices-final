@@ -112,4 +112,27 @@ CREATE TABLE IF NOT EXISTS drafts (
     send_requested_at TIMESTAMPTZ,
     PRIMARY KEY (user_id, draft_id)
 );
+
+CREATE TABLE IF NOT EXISTS agent_mail_failures (
+    id UUID NOT NULL DEFAULT gen_random_uuid(),
+    user_id TEXT NOT NULL,
+    email_id UUID NOT NULL,
+    mailbox_email TEXT,
+    action TEXT NOT NULL,
+    payload JSONB NOT NULL DEFAULT '{}',
+    error TEXT NOT NULL,
+    retry_count INT NOT NULL DEFAULT 0,
+    next_retry_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    resolved_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (id)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS agent_mail_failures_open_uq
+    ON agent_mail_failures (user_id, email_id, action)
+    WHERE resolved_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS agent_mail_failures_pending_idx
+    ON agent_mail_failures (next_retry_at)
+    WHERE resolved_at IS NULL;
 EOSQL

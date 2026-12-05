@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, ForeignKeyConstraint, Index, Text, func, text
+from sqlalchemy import Boolean, DateTime, ForeignKeyConstraint, Index, Integer, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -162,6 +162,47 @@ class Thread(Base):
     user_id: Mapped[str] = mapped_column(Text, primary_key=True)
     thread_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
     email_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+
+
+class AgentMailFailure(Base):
+    __tablename__ = 'agent_mail_failures'
+    __table_args__ = (
+        Index(
+            'agent_mail_failures_open_uq',
+            'user_id',
+            'email_id',
+            'action',
+            unique=True,
+            postgresql_where=text('resolved_at IS NULL'),
+        ),
+        Index(
+            'agent_mail_failures_pending_idx',
+            'next_retry_at',
+            postgresql_where=text('resolved_at IS NULL'),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text('gen_random_uuid()'),
+    )
+    user_id: Mapped[str] = mapped_column(Text, nullable=False)
+    email_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    mailbox_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    payload: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))
+    error: Mapped[str] = mapped_column(Text, nullable=False)
+    retry_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
+    next_retry_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class Draft(Base):

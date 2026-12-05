@@ -1,0 +1,25 @@
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+EMAIL_SERVICE_URL = os.getenv('EMAIL_SERVICE_URL', 'http://localhost:8000')
+TIMEOUT = os.getenv('TIMEOUT', '30')
+
+KAFKA_BOOTSTRAP_SERVERS = os.getenv('KAFKA_BOOTSTRAP_SERVERS', 'localhost:9092')
+KAFKA_TOPIC_MESSAGE_INGESTED = os.getenv(
+    'KAFKA_TOPIC_MESSAGE_INGESTED', 'mail.message.ingested'
+)
+KAFKA_CONSUMER_GROUP = os.getenv('KAFKA_CONSUMER_GROUP', 'agent-orchestrator')
+
+OPENAI_API_KEY = os.getenv('OPENAI_API_KEY')
+OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4.1-mini')
+OPENAI_CLASSIFY_MODEL = os.getenv('OPENAI_CLASSIFY_MODEL', OPENAI_MODEL)
+
+WORKER_HOST = os.getenv('WORKER_HOST', '0.0.0.0')
+_worker_port = os.getenv('WORKER_PORT', '8002')
+WORKER_PORT = int(_worker_port)
+
+_retry_poll = os.getenv('RETRY_POLL_INTERVAL_SECONDS', '30')
+RETRY_POLL_INTERVAL_SECONDS = float(_retry_poll)

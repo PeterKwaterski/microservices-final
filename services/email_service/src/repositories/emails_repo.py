@@ -257,6 +257,49 @@ class SoftDeleteResult:
     deleted: bool
 
 
+@dataclass(frozen=True)
+class UpdateFolderResult:
+    updated: bool
+    provider_message_id: str | None
+    mailbox_email: str | None
+    previous_folder: str | None
+
+
+async def update_email_folder(
+    session: AsyncSession,
+    user_id: str,
+    email_id: UUID,
+    folder: str,
+) -> UpdateFolderResult | None:
+    summary_stmt = select(EmailSummary).where(
+        EmailSummary.user_id == user_id,
+        EmailSummary.email_id == email_id,
+        EmailSummary.deleted_at.is_(None),
+    )
+    summary_result = await session.execute(summary_stmt)
+    summary = summary_result.scalar_one_or_none()
+    if summary is None:
+        return None
+    body = await _load_body(session, user_id, email_id)
+    previous_folder = body.folder if body else None
+    if body is None:
+        body = EmailBody(user_id=user_id, email_id=email_id, folder=folder)
+        session.add(body)
+        updated = True
+    elif body.folder != folder:
+        body.folder = folder
+        updated = True
+    else:
+        updated = False
+    await session.flush()
+    return UpdateFolderResult(
+        updated=updated,
+        provider_message_id=summary.provider_message_id,
+        mailbox_email=summary.connection_mailbox_email,
+        previous_folder=previous_folder,
+    )
+
+
 async def soft_delete_message(
     session: AsyncSession,
     user_id: str,
@@ -379,6 +422,25 @@ async def load_detail_rows(
             )
         )
     return rows
+
+
+async def get_thread_by_thread_id(
+    session: AsyncSession,
+    user_id: str,
+    thread_id: UUID,
+) -> ThreadRow | None:
+    members_stmt = select(Thread.email_id).where(
+        Thread.user_id == user_id,
+        Thread.thread_id == thread_id,
+    )
+    members_result = await session.execute(members_stmt)
+    member_ids = list(members_result.scalars().all())
+    if not member_ids:
+        return None
+    messages = await load_detail_rows(session, user_id, member_ids, thread_id)
+    if not messages:
+        return None
+    return ThreadRow(thread_id=thread_id, messages=messages)
 
 
 async def get_thread(

@@ -5,8 +5,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from middleware.internal_auth import CallerContext, require_caller
 from db.session import get_db
-from schemas.emails import EmailDetail, EmailListResponse, ThreadResponse
-from services.email_service import retrieve_emails, retrieve_email, retrieve_thread
+from schemas.emails import EmailDetail, EmailListResponse, MoveMessageRequest, MoveMessageResponse, ThreadResponse
+from services.email_service import (
+    retrieve_email,
+    retrieve_emails,
+    retrieve_thread,
+    retrieve_thread_by_thread_id,
+)
+from services.move_service import move_message_by_category
 
 router = APIRouter()
 public = APIRouter(prefix='/emails', tags=['emails'])
@@ -45,3 +51,22 @@ async def get_thread(
     session: AsyncSession = Depends(get_db),
 ):
     return await retrieve_thread(caller, session, email_id)
+
+
+@protected.get('/thread-by-id', response_model=ThreadResponse)
+async def get_thread_by_id(
+    thread_id: UUID,
+    caller: CallerContext = Depends(require_caller),
+    session: AsyncSession = Depends(get_db),
+):
+    return await retrieve_thread_by_thread_id(caller, session, thread_id)
+
+
+@protected.post('/emails/{email_id}/move', response_model=MoveMessageResponse)
+async def move_email(
+    email_id: UUID,
+    body: MoveMessageRequest,
+    caller: CallerContext = Depends(require_caller),
+    session: AsyncSession = Depends(get_db),
+):
+    return await move_message_by_category(caller, session, email_id, body.category)

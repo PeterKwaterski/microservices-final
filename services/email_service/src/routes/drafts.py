@@ -11,8 +11,10 @@ from schemas.emails import (
     DraftSendStatusResponse,
     GenerateDraftRequest,
     SendDraftResponse,
+    StoreDraftRequest,
 )
 from services.draft_service import create_draft as create_draft_service
+from services.draft_service import store_draft as store_draft_service
 from services.draft_service import get_draft_send_status as get_draft_send_status_service
 from services.draft_service import send_draft as send_draft_service
 
@@ -29,6 +31,15 @@ async def create_draft(
     session: AsyncSession = Depends(get_db),
 ):
     return await create_draft_service(caller, session, body)
+
+
+@protected.post('/store', response_model=DraftResponse)
+async def store_draft(
+    body: StoreDraftRequest,
+    caller: CallerContext = Depends(require_caller),
+    session: AsyncSession = Depends(get_db),
+):
+    return await store_draft_service(caller, session, body.thread_id, body.content)
 
 
 @protected.post('/send', response_model=SendDraftResponse, status_code=202)

@@ -11,6 +11,7 @@ from providers.types import (
     IngestedMessage,
     LiveSyncRegistration,
     MailboxCatchUpResult,
+    MoveMessageResult,
     ProviderCapabilities,
     SendMessageRequest,
     SendMessageResult,
@@ -143,6 +144,32 @@ class GoogleMailProvider:
         )
         provider_message_id = await client.send_raw_with_thread(raw, thread_id=thread_id)
         return SendMessageResult(provider_message_id=provider_message_id)
+
+    async def move_message(
+        self,
+        *,
+        mailbox_email: str,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        provider_message_id: str,
+        target_folder_name: str,
+        remove_from_inbox: bool = False,
+    ) -> MoveMessageResult:
+        del mailbox_email, access_token_expires_at
+        client = GmailClient.from_tokens(refresh_token, access_token)
+        client = await self.apply_token_refresh(client, on_token_update)
+        label_id = await client.ensure_user_label_id(target_folder_name)
+        remove_label_ids: list[str] | None = None
+        if remove_from_inbox:
+            remove_label_ids = ['INBOX']
+        await client.modify_message_labels(
+            provider_message_id,
+            add_label_ids=[label_id],
+            remove_label_ids=remove_label_ids,
+        )
+        return MoveMessageResult(folder=target_folder_name)
 
     async def register_live_sync(
         self,

@@ -32,6 +32,20 @@ class ThreadResponse(BaseModel):
     thread_id: UUID
     messages: list[EmailDetail]
 
+AgentMoveCategory = Literal['junk', 'needs_attention', 'draft_ready']
+
+
+class MoveMessageRequest(BaseModel):
+    category: AgentMoveCategory
+
+
+class MoveMessageResponse(BaseModel):
+    email_id: UUID
+    category: AgentMoveCategory
+    action: Literal['moved', 'none']
+    folder: str | None = None
+
+
 class GenerateDraftRequest(BaseModel):
     thread_id: UUID
 
@@ -44,6 +58,11 @@ class GeneratedDraftContent(BaseModel):
     body_text: str
     body_html: Optional[str] = None
     reply_id: UUID
+
+
+class StoreDraftRequest(BaseModel):
+    thread_id: UUID
+    content: GeneratedDraftContent
 
 
 class DraftSendOverrides(BaseModel):

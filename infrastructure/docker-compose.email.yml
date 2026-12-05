@@ -40,6 +40,7 @@ services:
       DATABASE_URL: ${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@email-db:5432/email_db
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      AGENT_ORCHESTRATOR_URL: http://agent-orchestrator:8002
     depends_on:
       - email-db
       - redpanda
@@ -75,6 +76,21 @@ services:
       - redpanda
     ports:
       - "8001:8001"
+    command: ["python", "-m", "worker.main"]
+
+  agent-orchestrator:
+    build:
+      context: ../services/agent_orchistrator
+    environment:
+      EMAIL_SERVICE_URL: http://email-api:8000
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+    depends_on:
+      - email-api
+      - redpanda
+    ports:
+      - "8002:8002"
     command: ["python", "-m", "worker.main"]
 
 volumes:

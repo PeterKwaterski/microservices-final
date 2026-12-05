@@ -41,6 +41,11 @@ class SendMessageRequest:
 class SendMessageResult:
     provider_message_id: str
 
+
+@dataclass(frozen=True)
+class MoveMessageResult:
+    folder: str
+
 @dataclass(frozen=True)
 class LiveSyncRegistration:
     gmail_history_id: str | None = None

@@ -6,8 +6,13 @@ load_dotenv()
 DATABASE_URL = os.getenv('DATABASE_URL')
 ASYNC_DB_URL = f'postgresql+asyncpg://{DATABASE_URL}'
 
-LLM_SERVICE_URL = os.getenv('LLM_SERVICE_URL')
+AGENT_ORCHESTRATOR_URL = os.getenv('AGENT_ORCHESTRATOR_URL')
 TIMEOUT = os.getenv('TIMEOUT')
+
+AGENT_FOLDER_JUNK = os.getenv('AGENT_FOLDER_JUNK', 'Junk')
+AGENT_FOLDER_REVIEW = os.getenv('AGENT_FOLDER_REVIEW', 'Review')
+_failure_backoff = os.getenv('AGENT_FAILURE_BACKOFF_BASE_SECONDS', '60')
+AGENT_FAILURE_BACKOFF_BASE_SECONDS = float(_failure_backoff)
 
 GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID')
 GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET')

@@ -33,7 +33,7 @@ async def test_create_draft_persists_and_returns_created(sample_create_draft_bod
 
     with (
         patch(
-            "services.draft_service.llm_generate_draft",
+            "services.draft_service.orchestrator_generate_draft",
             new=AsyncMock(return_value=content),
         ),
         patch(

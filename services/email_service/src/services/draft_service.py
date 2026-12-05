@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from clients.llm_client import generate_draft as llm_generate_draft
+from clients.orchestrator_client import generate_draft as orchestrator_generate_draft
 from exceptions import UpstreamLlmError
 from middleware.internal_auth import CallerContext
 from repositories.drafts_repo import (
@@ -17,6 +17,7 @@ from schemas.emails import (
     DraftResponse,
     DraftSendOverrides,
     DraftSendStatusResponse,
+    GeneratedDraftContent,
     GenerateDraftRequest,
     SendDraftResponse,
 )
@@ -31,13 +32,24 @@ def llm_status_to_http(status_code: int) -> int:
     return status.HTTP_502_BAD_GATEWAY
 
 
+async def store_draft(
+    caller: CallerContext,
+    session: AsyncSession,
+    thread_id: UUID,
+    content: GeneratedDraftContent,
+) -> DraftResponse:
+    draft_id = await insert_draft(session, caller.user_id, thread_id, content)
+    await session.commit()
+    return DraftResponse(draft_id=draft_id, status='created')
+
+
 async def create_draft(
     caller: CallerContext,
     session: AsyncSession,
     body: GenerateDraftRequest,
 ) -> DraftResponse:
     try:
-        content = await llm_generate_draft(caller, body.thread_id)
+        content = await orchestrator_generate_draft(caller, body.thread_id)
     except UpstreamLlmError as e:
         raise HTTPException(
             status_code=llm_status_to_http(e.status_code),

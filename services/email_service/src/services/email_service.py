@@ -10,6 +10,7 @@ from repositories.emails_repo import (
     get_email,
     get_emails,
     get_thread,
+    get_thread_by_thread_id,
 )
 from schemas.emails import EmailDetail, EmailListResponse, EmailSummary, ThreadResponse
 
@@ -91,6 +92,20 @@ async def retrieve_thread(
     row = await get_thread(session, caller.user_id, email_id)
     if row is None:
         raise HTTPException(status_code=404, detail="Email not found")
+    return ThreadResponse(
+        thread_id=row.thread_id,
+        messages=[to_email_detail(message) for message in row.messages],
+    )
+
+
+async def retrieve_thread_by_thread_id(
+    caller: CallerContext,
+    session: AsyncSession,
+    thread_id: UUID,
+) -> ThreadResponse:
+    row = await get_thread_by_thread_id(session, caller.user_id, thread_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Thread not found")
     return ThreadResponse(
         thread_id=row.thread_id,
         messages=[to_email_detail(message) for message in row.messages],

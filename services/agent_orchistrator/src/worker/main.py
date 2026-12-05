@@ -1,0 +1,63 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+import uvicorn
+from fastapi import FastAPI
+
+from config import RETRY_POLL_INTERVAL_SECONDS, WORKER_HOST, WORKER_PORT
+from routes.drafts import router as drafts_router
+from worker.kafka.message_ingested_consumer import run_message_ingested_consumer
+from worker.jobs.retry_failures import run_failure_retry_sweep
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+async def retry_loop(stop_event: asyncio.Event) -> None:
+    while not stop_event.is_set():
+        try:
+            await run_failure_retry_sweep()
+        except Exception:
+            logger.exception('failure retry sweep failed')
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=RETRY_POLL_INTERVAL_SECONDS)
+        except TimeoutError:
+            continue
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    stop_event = asyncio.Event()
+    tasks = [
+        asyncio.create_task(
+            run_message_ingested_consumer(stop_event),
+            name='message-ingested-consumer',
+        ),
+        asyncio.create_task(retry_loop(stop_event), name='failure-retry'),
+    ]
+    logger.info('agent orchestrator worker started')
+    yield
+    stop_event.set()
+    for task in tasks:
+        await task
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(lifespan=lifespan)
+    app.include_router(drafts_router)
+
+    @app.get('/health')
+    async def health():
+        return {'status': 'healthy'}
+
+    return app
+
+
+def main() -> None:
+    app = create_app()
+    uvicorn.run(app, host=WORKER_HOST, port=WORKER_PORT, log_level='info')
+
+
+if __name__ == '__main__':
+    main()
