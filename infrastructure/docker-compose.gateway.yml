@@ -4,7 +4,19 @@ services:
       context: ../services/api_gateway
     environment:
       EMAIL_SERVICE_URL: ${EMAIL_SERVICE_URL:-http://host.docker.internal:8000}
-      TIMEOUT: ${TIMEOUT:-10.0}
+      TIMEOUT: ${TIMEOUT:-30.0}
+      DRAFT_GENERATION_TIMEOUT: ${DRAFT_GENERATION_TIMEOUT:-120}
+      AUTH0_DOMAIN: ${AUTH0_DOMAIN:-}
+      AUTH0_API_AUDIENCE: ${AUTH0_API_AUDIENCE:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-common}
+      OAUTH_REDIRECT_BASE_URL: ${OAUTH_REDIRECT_BASE_URL:-http://localhost:8080}
+      OAUTH_STATE_SECRET: ${OAUTH_STATE_SECRET:-}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
     ports:
       - "8080:8000"
     command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -68,6 +68,15 @@ def test_get_email_thread(client, upstream_url, sample_thread, httpx2_mock):
     assert len(body["messages"]) == 1
 
 
+def test_get_draft_by_thread(client, upstream_url, sample_draft_detail, httpx2_mock):
+    httpx2_mock.get(f"{upstream_url}/draft/by-thread").mock(
+        return_value=httpx.Response(200, json=sample_draft_detail)
+    )
+    response = client.get("/emails/drafts/by-thread", params={"thread_id": SAMPLE_THREAD_ID})
+    assert response.status_code == 200
+    assert response.json()["draft_id"] == SAMPLE_DRAFT_ID
+
+
 def test_create_draft_returns_draft_response(client, upstream_url, httpx2_mock):
     httpx2_mock.post(f"{upstream_url}/draft/create").mock(
         return_value=httpx.Response(200, json={"draft_id": SAMPLE_DRAFT_ID, "status": "created"})

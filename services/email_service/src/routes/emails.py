@@ -32,9 +32,20 @@ async def get_emails(
     page: int = 1,
     page_size: int = 20,
     folder: str | None = None,
+    folder_semantic: str | None = None,
+    mailbox_email: str | None = None,
     query: str | None = None,
 ):
-    return await retrieve_emails(caller, session, page, page_size, folder, query)
+    return await retrieve_emails(
+        caller,
+        session,
+        page,
+        page_size,
+        folder,
+        query,
+        mailbox_email=mailbox_email,
+        folder_semantic=folder_semantic,
+    )
 
 @protected.get('/email', response_model=EmailDetail)
 async def get_email(

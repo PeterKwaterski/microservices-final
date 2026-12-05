@@ -47,6 +47,7 @@ async def apply_ingested_message(
                 provider_message_id=provider_message_id,
                 occurred_at=occurred_at,
                 source=source,
+                read=message.read,
             ),
         )
     else:

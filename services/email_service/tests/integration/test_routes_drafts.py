@@ -3,11 +3,31 @@ from uuid import uuid4
 
 import pytest
 
-from schemas.emails import DraftResponse, SendDraftResponse
-from tests.constants import SAMPLE_DRAFT_ID, SAMPLE_MESSAGE_ID
+from schemas.emails import DraftDetailResponse, DraftResponse, SendDraftResponse
+from tests.constants import SAMPLE_DRAFT_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID
 
 
 pytestmark = pytest.mark.integration
+
+
+def test_get_draft_by_thread_requires_thread_id(client, caller_headers):
+    response = client.get("/draft/by-thread", headers=caller_headers)
+    assert response.status_code == 422
+
+
+def test_get_draft_by_thread_wireup_calls_service(client, caller_headers, sample_draft_detail_dict):
+    detail = DraftDetailResponse.model_validate(sample_draft_detail_dict)
+    with patch(
+        "routes.drafts.get_draft_detail_for_thread_service",
+        new=AsyncMock(return_value=detail),
+    ):
+        response = client.get(
+            "/draft/by-thread",
+            headers=caller_headers,
+            params={"thread_id": str(SAMPLE_THREAD_ID)},
+        )
+    assert response.status_code == 200
+    assert DraftDetailResponse.model_validate(response.json()).draft_id == SAMPLE_DRAFT_ID
 
 
 def test_create_draft_validates_body(client, caller_headers):

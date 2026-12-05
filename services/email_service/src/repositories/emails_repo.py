@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import Select, and_, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import EmailBody, EmailSummary, ProviderThreadKey, Thread
@@ -32,13 +32,27 @@ def apply_list_filters(
     user_id: str,
     folder: str | None,
     query: str | None,
+    *,
+    mailbox_email: str | None = None,
+    folder_semantic: str | None = None,
 ) -> Select[tuple]:
+    from services.folder_semantic import (
+        FolderSemantic,
+        resolve_semantic_folder_names,
+        semantic_excluded_folder_names,
+    )
+
     stmt = stmt.where(
         EmailSummary.user_id == user_id,
         EmailSummary.deleted_at.is_(None),
     )
 
-    needs_body_join = folder is not None or bool(query)
+    if mailbox_email:
+        stmt = stmt.where(EmailSummary.connection_mailbox_email == mailbox_email)
+
+    needs_body_join = (
+        folder is not None or folder_semantic is not None or bool(query)
+    )
     if needs_body_join:
         stmt = stmt.outerjoin(
             EmailBody,
@@ -48,7 +62,20 @@ def apply_list_filters(
             ),
         )
 
-    if folder is not None:
+    if folder_semantic is not None:
+        semantic = folder_semantic  # type: FolderSemantic
+        include_names = resolve_semantic_folder_names(semantic)  # type: ignore[arg-type]
+        if include_names:
+            stmt = stmt.where(EmailBody.folder.in_(include_names))
+        excluded = semantic_excluded_folder_names(semantic)  # type: ignore[arg-type]
+        if excluded:
+            stmt = stmt.where(
+                or_(
+                    EmailBody.folder.is_(None),
+                    not_(EmailBody.folder.in_(excluded)),
+                )
+            )
+    elif folder is not None:
         stmt = stmt.where(EmailBody.folder == folder)
 
     if query:
@@ -328,13 +355,23 @@ async def get_emails(
     page_size: int = 20,
     folder: str | None = None,
     query: str | None = None,
+    *,
+    mailbox_email: str | None = None,
+    folder_semantic: str | None = None,
 ) -> tuple[list[EmailListRow], int]:
     if page < 1:
         page = 1
     page_size = max(1, min(page_size, 100))
 
     count_stmt = select(func.count()).select_from(EmailSummary)
-    count_stmt = apply_list_filters(count_stmt, user_id, folder, query)
+    count_stmt = apply_list_filters(
+        count_stmt,
+        user_id,
+        folder,
+        query,
+        mailbox_email=mailbox_email,
+        folder_semantic=folder_semantic,
+    )
 
     total_result = await session.execute(count_stmt)
     total = int(total_result.scalar_one())
@@ -343,7 +380,14 @@ async def get_emails(
     list_stmt = select(EmailSummary, thread_id_expr.label("thread_id")).select_from(
         EmailSummary
     )
-    list_stmt = apply_list_filters(list_stmt, user_id, folder, query)
+    list_stmt = apply_list_filters(
+        list_stmt,
+        user_id,
+        folder,
+        query,
+        mailbox_email=mailbox_email,
+        folder_semantic=folder_semantic,
+    )
     list_stmt = (
         list_stmt.order_by(EmailSummary.received_at.desc())
         .limit(page_size)

@@ -8,9 +8,20 @@ ASYNC_DB_URL = f'postgresql+asyncpg://{DATABASE_URL}'
 
 AGENT_ORCHESTRATOR_URL = os.getenv('AGENT_ORCHESTRATOR_URL')
 TIMEOUT = os.getenv('TIMEOUT')
+_draft_gen = os.getenv('DRAFT_GENERATION_TIMEOUT', os.getenv('TIMEOUT', '120'))
+DRAFT_GENERATION_TIMEOUT = float(_draft_gen) if _draft_gen else 120.0
 
 AGENT_FOLDER_JUNK = os.getenv('AGENT_FOLDER_JUNK', 'Junk')
 AGENT_FOLDER_REVIEW = os.getenv('AGENT_FOLDER_REVIEW', 'Review')
+
+
+def _csv_env(name: str, default: str) -> tuple[str, ...]:
+    raw = os.getenv(name, default)
+    return tuple(part.strip() for part in raw.split(',') if part.strip())
+
+
+INBOX_FOLDER_NAMES = _csv_env('INBOX_FOLDER_NAMES', 'INBOX,Inbox')
+SENT_FOLDER_NAMES = _csv_env('SENT_FOLDER_NAMES', 'SENT,Sent')
 _failure_backoff = os.getenv('AGENT_FAILURE_BACKOFF_BASE_SECONDS', '60')
 AGENT_FAILURE_BACKOFF_BASE_SECONDS = float(_failure_backoff)
 

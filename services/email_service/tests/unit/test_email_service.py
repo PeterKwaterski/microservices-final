@@ -23,6 +23,7 @@ def _summary_orm():
     row.snippet = "snippet"
     row.received_at = datetime(2025, 1, 15, 12, 0, tzinfo=timezone.utc)
     row.read = False
+    row.connection_mailbox_email = "user@example.com"
     return row
 
 
@@ -56,6 +57,8 @@ async def test_retrieve_emails_calls_repo_with_caller_scope():
         page_size=10,
         folder="inbox",
         query="hi",
+        mailbox_email=None,
+        folder_semantic=None,
     )
 
 
@@ -113,4 +116,5 @@ async def test_retrieve_thread_returns_thread_from_repo():
     assert result.thread_id == SAMPLE_THREAD_ID
     assert len(result.messages) == 1
     assert result.messages[0].body_text == "Body"
+    assert result.mailbox_email == "user@example.com"
     mock_get.assert_awaited_once_with(session, USER_ID, SAMPLE_EMAIL_ID)

@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@theme {
+  --color-surface-canvas: #141414;
+  --color-surface-panel: #1a1a1a;
+  --color-surface-elevated: #252525;
+  --color-surface-row-hover: #2f2f2f;
+  --color-border: #3d3d3d;
+  --color-muted: rgba(255, 255, 255, 0.55);
+}
+
+@layer base {
+  :root {
+    @apply text-[rgba(255,255,255,0.9)] bg-surface-canvas font-sans antialiased;
+  }
+
+  body {
+    @apply m-0 min-h-screen min-w-[320px];
+  }
+
+  #root {
+    @apply min-h-screen;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-md bg-white text-neutral-900 font-medium px-4 py-2 text-sm transition-colors hover:bg-white/90 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center rounded-md border border-white/25 text-white font-medium px-3 py-1.5 text-sm transition-colors hover:bg-white/10 disabled:opacity-50 disabled:pointer-events-none;
+  }
+
+  .field {
+    @apply w-full rounded-md border border-border bg-surface-canvas px-3 py-2 text-sm text-white placeholder:text-muted focus:outline-none focus:border-white/40;
+  }
+}

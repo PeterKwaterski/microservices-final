@@ -9,11 +9,13 @@ from exceptions import UpstreamLlmError
 from middleware.internal_auth import CallerContext
 from repositories.drafts_repo import (
     get_draft,
+    get_latest_draft_for_thread,
     insert_draft,
     mark_draft_send_queued,
     update_draft_fields,
 )
 from schemas.emails import (
+    DraftDetailResponse,
     DraftResponse,
     DraftSendOverrides,
     DraftSendStatusResponse,
@@ -88,6 +90,63 @@ async def send_draft(
     )
     await session.commit()
     return SendDraftResponse(draft_id=draft_id, status='queued')
+
+
+def draft_to_content(draft) -> GeneratedDraftContent:
+    if draft.reply_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail='Draft is missing reply context',
+        )
+    return GeneratedDraftContent(
+        to=draft.to_address or '',
+        cc=draft.cc,
+        bcc=draft.bcc,
+        subject=draft.subject or '',
+        body_text=draft.body_text or '',
+        body_html=draft.body_html,
+        reply_id=draft.reply_id,
+    )
+
+
+async def get_draft_detail_for_thread(
+    caller: CallerContext,
+    session: AsyncSession,
+    thread_id: UUID,
+) -> DraftDetailResponse:
+    draft = await get_latest_draft_for_thread(session, caller.user_id, thread_id)
+    if draft is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Draft not found')
+    send_status = cast(
+        Literal['idle', 'queued', 'sent', 'failed'],
+        draft.send_status,
+    )
+    return DraftDetailResponse(
+        draft_id=draft.draft_id,
+        thread_id=draft.thread_id,
+        send_status=send_status,
+        content=draft_to_content(draft),
+    )
+
+
+async def get_draft_detail(
+    caller: CallerContext,
+    session: AsyncSession,
+    draft_id: UUID,
+) -> DraftDetailResponse:
+    draft = await get_draft(session, caller.user_id, draft_id)
+    if draft is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Draft not found')
+    send_status = cast(
+        Literal['idle', 'queued', 'sent', 'failed'],
+        draft.send_status,
+    )
+    return DraftDetailResponse(
+        draft_id=draft.draft_id,
+        thread_id=draft.thread_id,
+        send_status=send_status,
+        content=draft_to_content(draft),
+    )
 
 
 async def get_draft_send_status(

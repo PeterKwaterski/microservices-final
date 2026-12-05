@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.constants import (
     ACCESS_TOKEN,
+    SAMPLE_DRAFT_ID,
     SAMPLE_EMAIL_ID,
     SAMPLE_THREAD_ID,
     USER_EMAIL,
@@ -100,3 +101,21 @@ def sample_thread_dict(sample_email_detail_dict) -> dict:
 @pytest.fixture
 def sample_create_draft_body() -> dict:
     return {"thread_id": str(SAMPLE_THREAD_ID)}
+
+
+@pytest.fixture
+def sample_draft_detail_dict() -> dict:
+    return {
+        "draft_id": str(SAMPLE_DRAFT_ID),
+        "thread_id": str(SAMPLE_THREAD_ID),
+        "send_status": "idle",
+        "content": {
+            "to": "to@example.com",
+            "cc": None,
+            "bcc": None,
+            "subject": "Re: Hello",
+            "body_text": "Draft body",
+            "body_html": None,
+            "reply_id": str(SAMPLE_EMAIL_ID),
+        },
+    }

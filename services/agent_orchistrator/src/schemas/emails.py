@@ -82,6 +82,7 @@ class IngestedEventPayload(BaseModel):
     provider_message_id: str | None = None
     occurred_at: str
     source: Literal['backfill', 'sync', 'webhook']
+    read: bool | None = None
 
 
 class AgentFailureUpsertRequest(BaseModel):

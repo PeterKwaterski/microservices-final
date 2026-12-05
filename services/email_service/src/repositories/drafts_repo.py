@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import Draft
@@ -36,6 +36,28 @@ async def get_draft(
     draft_id: UUID,
 ) -> Draft | None:
     stmt = select(Draft).where(Draft.user_id == user_id, Draft.draft_id == draft_id)
+    result = await session.execute(stmt)
+    return result.scalar_one_or_none()
+
+
+_REUSABLE_SEND_STATUSES = ('idle', 'failed', 'queued')
+
+
+async def get_latest_draft_for_thread(
+    session: AsyncSession,
+    user_id: str,
+    thread_id: UUID,
+) -> Draft | None:
+    active_first = case(
+        (Draft.send_status.in_(_REUSABLE_SEND_STATUSES), 0),
+        else_=1,
+    )
+    stmt = (
+        select(Draft)
+        .where(Draft.user_id == user_id, Draft.thread_id == thread_id)
+        .order_by(active_first, Draft.created_at.desc())
+        .limit(1)
+    )
     result = await session.execute(stmt)
     return result.scalar_one_or_none()
 

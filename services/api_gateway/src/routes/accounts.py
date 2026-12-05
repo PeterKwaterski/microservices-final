@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from middleware.authentication import get_current_user
-from schemas.accounts import ConnectionListResponse, RegisterConnectionResponse, RevokeConnectionResponse
+from schemas.accounts import ConnectionListResponse, RevokeConnectionResponse
 from schemas.emails import UserContext
 from services.accounts_gateway import (
     disconnect_account,
@@ -45,7 +45,7 @@ async def authorize_account(
     return await start_provider_authorize(current_user, provider)
 
 
-@public_callback.get('/{provider}/callback', response_model=RegisterConnectionResponse)
+@public_callback.get('/{provider}/callback')
 async def oauth_callback(
     provider: str,
     code: str | None = None,

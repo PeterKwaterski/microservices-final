@@ -13,6 +13,7 @@ class EmailSummary(BaseModel):
     snippet: str
     received_at: datetime
     read: bool
+    connection_mailbox_email: Optional[str] = None
 
 class EmailDetail(BaseModel):
     summary: EmailSummary
@@ -31,6 +32,7 @@ class EmailListResponse(BaseModel):
 class ThreadResponse(BaseModel):
     thread_id: UUID
     messages: list[EmailDetail]
+    mailbox_email: Optional[str] = None
 
 class GenerateDraftRequest(BaseModel):
     thread_id: UUID
@@ -70,6 +72,13 @@ class DraftSendStatusResponse(BaseModel):
     send_status: Literal['idle', 'queued', 'sent', 'failed']
     send_error: Optional[str] = None
     sent_provider_message_id: Optional[str] = None
+
+
+class DraftDetailResponse(BaseModel):
+    draft_id: UUID
+    thread_id: UUID
+    send_status: Literal['idle', 'queued', 'sent', 'failed']
+    content: GeneratedDraftContent
 
 class UserContext(BaseModel):
     user_id: str

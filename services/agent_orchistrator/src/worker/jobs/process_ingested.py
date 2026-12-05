@@ -67,7 +67,7 @@ async def apply_category_actions(
 
 async def process_ingested_event(raw: dict) -> None:
     payload = IngestedEventPayload.model_validate(raw)
-    if payload.source == 'backfill':
+    if payload.source == 'backfill' and payload.read is True:
         return
 
     caller = caller_from_payload(payload)

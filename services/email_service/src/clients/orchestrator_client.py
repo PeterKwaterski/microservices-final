@@ -3,7 +3,7 @@ from uuid import UUID
 import httpx2
 from pydantic import ValidationError
 
-from config import AGENT_ORCHESTRATOR_URL, TIMEOUT
+from config import AGENT_ORCHESTRATOR_URL, DRAFT_GENERATION_TIMEOUT, TIMEOUT
 from exceptions import UpstreamLlmError
 from middleware.internal_auth import CallerContext
 from schemas.emails import GeneratedDraftContent
@@ -12,6 +12,10 @@ from schemas.emails import GeneratedDraftContent
 def client_timeout() -> httpx2.Timeout:
     seconds = float(TIMEOUT) if TIMEOUT is not None else 5.0
     return httpx2.Timeout(seconds)
+
+
+def draft_generation_timeout() -> httpx2.Timeout:
+    return httpx2.Timeout(DRAFT_GENERATION_TIMEOUT)
 
 
 def outbound_headers(caller: CallerContext) -> dict[str, str]:
@@ -31,7 +35,7 @@ async def generate_draft(caller: CallerContext, thread_id: UUID) -> GeneratedDra
     try:
         async with httpx2.AsyncClient(
             base_url=AGENT_ORCHESTRATOR_URL,
-            timeout=client_timeout(),
+            timeout=draft_generation_timeout(),
         ) as client:
             response = await client.post('/drafts/generate', json=payload, headers=headers)
             response.raise_for_status()

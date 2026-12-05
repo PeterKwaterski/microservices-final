@@ -1,11 +1,15 @@
 include:
   - path: docker-compose.email.yml
   - path: docker-compose.gateway.yml
+  - path: docker-compose.frontend.yml
 
 services:
   api-gateway:
     environment:
       EMAIL_SERVICE_URL: http://email-api:8000
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      OAUTH_REDIRECT_BASE_URL: ${OAUTH_REDIRECT_BASE_URL:-http://localhost:8080}
     depends_on:
       - email-api
 

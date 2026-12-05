@@ -87,6 +87,24 @@ def sample_send_draft_response() -> dict:
 
 
 @pytest.fixture
+def sample_draft_detail() -> dict:
+    return {
+        "draft_id": SAMPLE_DRAFT_ID,
+        "thread_id": SAMPLE_THREAD_ID,
+        "send_status": "idle",
+        "content": {
+            "to": "to@example.com",
+            "cc": None,
+            "bcc": None,
+            "subject": "Re: Hello",
+            "body_text": "Draft body",
+            "body_html": None,
+            "reply_id": SAMPLE_EMAIL_ID,
+        },
+    }
+
+
+@pytest.fixture
 def app_with_auth_override(sample_user):
     from main import app
     from middleware.authentication import get_current_user

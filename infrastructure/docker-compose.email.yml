@@ -41,6 +41,7 @@ services:
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       AGENT_ORCHESTRATOR_URL: http://agent-orchestrator:8002
+      DRAFT_GENERATION_TIMEOUT: ${DRAFT_GENERATION_TIMEOUT:-120}
     depends_on:
       - email-db
       - redpanda
@@ -84,8 +85,10 @@ services:
     environment:
       EMAIL_SERVICE_URL: http://email-api:8000
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      TIMEOUT: ${DRAFT_GENERATION_TIMEOUT:-120}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      OPENAI_CLASSIFY_MODEL: ${OPENAI_CLASSIFY_MODEL:-}
     depends_on:
       - email-api
       - redpanda

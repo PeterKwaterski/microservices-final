@@ -42,6 +42,7 @@ def message_ingested_payload(
     provider_message_id: str | None,
     occurred_at: datetime,
     source: IngestSource,
+    read: bool,
 ) -> dict:
     return {
         'event_version': 1,
@@ -52,6 +53,7 @@ def message_ingested_payload(
         'provider_message_id': provider_message_id,
         'occurred_at': occurred_at.isoformat(),
         'source': source,
+        'read': read,
     }
 
 
