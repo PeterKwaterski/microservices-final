@@ -14,6 +14,8 @@ from routes.integrations import router as integrations_router
 from routes.memory import router as memory_router
 from routes.workflows import router as workflows_router
 from worker.kafka.message_ingested_consumer import run_message_ingested_consumer
+from worker.kafka.teams_ingested_consumer import run_teams_ingested_consumer
+from worker.kafka.github_issue_consumer import run_github_issue_consumer
 from worker.kafka.producer import close_producer
 from worker.jobs.retry_failures import run_failure_retry_sweep
 
@@ -41,6 +43,14 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(
             run_message_ingested_consumer(stop_event),
             name='message-ingested-consumer',
+        ),
+        asyncio.create_task(
+            run_teams_ingested_consumer(stop_event),
+            name='teams-ingested-consumer',
+        ),
+        asyncio.create_task(
+            run_github_issue_consumer(stop_event),
+            name='github-issue-consumer',
         ),
         asyncio.create_task(retry_loop(stop_event), name='failure-retry'),
     ]

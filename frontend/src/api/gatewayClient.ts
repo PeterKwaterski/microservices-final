@@ -113,6 +113,59 @@ export function createGatewayClient(getToken: () => Promise<string>) {
       });
     },
 
+    listTeamsChats() {
+      return request<{ items: Array<{ chat_id: string; topic?: string }> }>("/teams/chats");
+    },
+
+    listTeamsMessages(params: {
+      page?: number;
+      page_size?: number;
+      chat_id?: string;
+      agent_status?: string;
+    }) {
+      const search = new URLSearchParams();
+      search.set("page", String(params.page ?? 1));
+      search.set("page_size", String(params.page_size ?? 30));
+      if (params.chat_id) search.set("chat_id", params.chat_id);
+      if (params.agent_status) search.set("agent_status", params.agent_status);
+      return request<{
+        items: Array<{
+          message_id: string;
+          chat_id: string;
+          from_address?: string;
+          body_text: string;
+          agent_status: string;
+        }>;
+        total: number;
+      }>(`/teams/messages?${search}`);
+    },
+
+    listGithubRepos() {
+      return request<{ items: Array<{ owner: string; repo: string }> }>("/connections/github/repos");
+    },
+
+    browseGithubRepos(q = "") {
+      const search = new URLSearchParams();
+      if (q) search.set("q", q);
+      const suffix = search.toString() ? `?${search}` : "";
+      return request<{
+        items: Array<{
+          owner: string;
+          repo: string;
+          repo_id?: number;
+          full_name: string;
+          private: boolean;
+        }>;
+      }>(`/github/repos/browse${suffix}`);
+    },
+
+    setGithubRepos(repos: Array<{ owner: string; repo: string; repo_id?: number }>) {
+      return request<unknown>("/connections/github/repos", {
+        method: "PUT",
+        body: JSON.stringify({ repos }),
+      });
+    },
+
     listWorkflows() {
       return request<WorkflowListResponse>("/workflows");
     },

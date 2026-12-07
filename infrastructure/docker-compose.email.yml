@@ -38,6 +38,8 @@ services:
       context: ../services/email_service
     environment:
       DATABASE_URL: ${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@email-db:5432/email_db
+      CONNECTION_SERVICE_URL: http://connection-service:8004
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-dev-internal-secret}
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       AGENT_ORCHESTRATOR_URL: http://agent-orchestrator:8002
@@ -64,6 +66,8 @@ services:
       context: ../services/email_service
     environment:
       DATABASE_URL: ${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@email-db:5432/email_db
+      CONNECTION_SERVICE_URL: http://connection-service:8004
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-dev-internal-secret}
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       WEBHOOK_PUBLIC_BASE_URL: ${WEBHOOK_PUBLIC_BASE_URL:-http://localhost:8001}
@@ -83,6 +87,8 @@ services:
     build:
       context: ../services/agent_orchistrator
     environment:
+      TEAMS_SERVICE_URL: http://teams-api:8005
+      GITHUB_SERVICE_URL: http://github-service:8007
       EMAIL_SERVICE_URL: http://email-api:8000
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       TIMEOUT: ${DRAFT_GENERATION_TIMEOUT:-120}

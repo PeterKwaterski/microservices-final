@@ -60,10 +60,12 @@ async def start_provider_authorize(user: UserContext, provider: Provider) -> Red
 
 def token_bundle_to_payload(provider: Provider, bundle: OAuthTokenBundle) -> RegisterConnectionPayload:
     if not bundle.mailbox_email:
-        raise HTTPException(status_code=502, detail='Provider profile did not include mailbox email')
+        raise HTTPException(status_code=502, detail='Provider profile did not include account id')
+    mailbox = bundle.mailbox_email if '@' in bundle.mailbox_email else None
     return RegisterConnectionPayload(
         provider=provider,
-        mailbox_email=bundle.mailbox_email,
+        mailbox_email=mailbox or f'{bundle.mailbox_email}@users.noreply.github.com',
+        account_key=bundle.mailbox_email,
         refresh_token=bundle.refresh_token,
         access_token=bundle.access_token,
         access_token_expires_at=bundle.access_token_expires_at,

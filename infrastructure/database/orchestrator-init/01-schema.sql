@@ -27,7 +27,7 @@ CREATE TABLE workflows (
     last_compiled_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT workflows_trigger_type_chk CHECK (trigger_type IN ('email_ingest', 'schedule', 'manual')),
+    CONSTRAINT workflows_trigger_type_chk CHECK (trigger_type IN ('email_ingest', 'teams_ingest', 'github_ingest', 'schedule', 'manual')),
     CONSTRAINT workflows_system_key_uq UNIQUE (user_id, system_key)
 );
 

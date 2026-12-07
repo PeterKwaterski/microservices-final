@@ -38,7 +38,7 @@ async def authorize_account(
     provider: str,
     current_user: UserContext = Depends(get_current_user),
 ):
-    if provider not in {'google', 'microsoft'}:
+    if provider not in {'google', 'microsoft', 'github'}:
         from fastapi import HTTPException
 
         raise HTTPException(status_code=404, detail='Unsupported provider')
@@ -52,7 +52,7 @@ async def oauth_callback(
     state: str | None = None,
     error: str | None = None,
 ):
-    if provider not in {'google', 'microsoft'}:
+    if provider not in {'google', 'microsoft', 'github'}:
         from fastapi import HTTPException
 
         raise HTTPException(status_code=404, detail='Unsupported provider')

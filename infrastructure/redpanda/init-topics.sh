@@ -11,6 +11,10 @@ mail.message.deleted
 mail.draft.send
 mail.draft.send.dlq
 context.facts.proposed
+teams.message.ingested
+teams.message.updated
+teams.draft.send
+github.issue.ingested
 "
 
 for topic in $topics; do

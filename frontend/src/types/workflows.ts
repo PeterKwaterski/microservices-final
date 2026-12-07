@@ -1,4 +1,9 @@
-export type TriggerType = "email_ingest" | "schedule" | "manual";
+export type TriggerType =
+  | "email_ingest"
+  | "teams_ingest"
+  | "github_ingest"
+  | "schedule"
+  | "manual";
 
 export type Workflow = {
   id: string;

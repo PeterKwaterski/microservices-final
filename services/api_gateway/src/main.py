@@ -5,6 +5,8 @@ from config import FRONTEND_ORIGIN
 from routes.accounts import router as accounts_router
 from routes.emails import router as email_router
 from routes.workflows import router as workflows_router
+from routes.teams import router as teams_router
+from routes.github_gateway import router as github_router
 
 app = FastAPI()
 
@@ -21,3 +23,5 @@ app.add_middleware(
 app.include_router(email_router)
 app.include_router(accounts_router)
 app.include_router(workflows_router)
+app.include_router(teams_router)
+app.include_router(github_router)

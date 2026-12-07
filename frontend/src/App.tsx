@@ -9,6 +9,7 @@ import { BriefingPage } from "./pages/BriefingPage";
 import { HomePage } from "./pages/HomePage";
 import { MailPage } from "./pages/MailPage";
 import { MemoryPage } from "./pages/MemoryPage";
+import { TeamsPage } from "./pages/TeamsPage";
 import { WorkflowsPage } from "./pages/WorkflowsPage";
 import "./index.css";
 
@@ -25,6 +26,7 @@ function AuthenticatedApp() {
         <Route path="/" element={<HomePage />} />
         <Route path="/briefing" element={<BriefingPage />} />
         <Route path="/mail" element={<MailPage />} />
+        <Route path="/teams" element={<TeamsPage />} />
         <Route path="/workflows" element={<WorkflowsPage />} />
         <Route path="/memory" element={<MemoryPage />} />
         <Route path="/settings/accounts" element={<AccountsPage />} />

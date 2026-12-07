@@ -4,6 +4,38 @@ SYSTEM_CLASSIFY_INSTRUCTIONS = (
     'needs_attention stays in inbox.'
 )
 
+SYSTEM_TEAMS_INSTRUCTIONS = (
+    'On new Teams chat messages, classify as draft_ready, needs_attention, or ignore; apply status accordingly.'
+)
+
+SYSTEM_TEAMS_COMPILED = {
+    'version': 1,
+    'tools_available': ['teams.get', 'teams.classify_and_extract', 'teams.apply_status'],
+    'steps': [
+        {
+            'id': 'fetch',
+            'type': 'tool',
+            'tool': 'teams.get',
+            'inputs': {'message_id': '{{event.message_id}}'},
+        },
+        {
+            'id': 'classify',
+            'type': 'tool',
+            'tool': 'teams.classify_and_extract',
+            'inputs': {'message_id': '{{event.message_id}}'},
+        },
+        {
+            'id': 'act',
+            'type': 'tool',
+            'tool': 'teams.apply_status',
+            'inputs': {
+                'message_id': '{{event.message_id}}',
+                'category': '{{steps.classify.category}}',
+            },
+        },
+    ],
+}
+
 SYSTEM_BRIEFING_INSTRUCTIONS = (
     'Each morning, aggregate mailbox stats, load relevant memory, and write a helpful briefing.'
 )
@@ -65,6 +97,9 @@ SYSTEM_BRIEFING_COMPILED = {
     'version': 1,
     'tools_available': [
         'email.aggregate_stats',
+        'teams.aggregate_stats',
+        'github.aggregate_stats',
+        'briefing.merge_channel_stats',
         'context.query',
         'llm.narrative_briefing',
         'briefing.save_snapshot',
@@ -74,6 +109,24 @@ SYSTEM_BRIEFING_COMPILED = {
             'id': 'stats',
             'type': 'tool',
             'tool': 'email.aggregate_stats',
+            'inputs': {},
+        },
+        {
+            'id': 'teams_stats',
+            'type': 'tool',
+            'tool': 'teams.aggregate_stats',
+            'inputs': {},
+        },
+        {
+            'id': 'github_stats',
+            'type': 'tool',
+            'tool': 'github.aggregate_stats',
+            'inputs': {},
+        },
+        {
+            'id': 'merge',
+            'type': 'tool',
+            'tool': 'briefing.merge_channel_stats',
             'inputs': {},
         },
         {
@@ -90,7 +143,7 @@ SYSTEM_BRIEFING_COMPILED = {
             'type': 'tool',
             'tool': 'llm.narrative_briefing',
             'inputs': {
-                'stats': '{{steps.stats}}',
+                'stats': '{{steps.merge}}',
                 'prompt_block': '{{steps.memory.prompt_block}}',
             },
         },
@@ -100,7 +153,7 @@ SYSTEM_BRIEFING_COMPILED = {
             'tool': 'briefing.save_snapshot',
             'inputs': {
                 'narrative_markdown': '{{steps.narrative.narrative_markdown}}',
-                'structured_payload': '{{steps.stats}}',
+                'structured_payload': '{{steps.merge}}',
             },
         },
     ],

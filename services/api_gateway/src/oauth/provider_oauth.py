@@ -11,6 +11,8 @@ from urllib.parse import urlencode
 import httpx2
 
 from config import (
+    GITHUB_CLIENT_ID,
+    GITHUB_CLIENT_SECRET,
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET,
     MICROSOFT_CLIENT_ID,
@@ -31,9 +33,17 @@ GOOGLE_SCOPES = ['https://mail.google.com/', 'openid', 'email', 'profile']
 MS_AUTH_URL = f'https://login.microsoftonline.com/{MICROSOFT_TENANT_ID}/oauth2/v2.0/authorize'
 MS_TOKEN_URL = f'https://login.microsoftonline.com/{MICROSOFT_TENANT_ID}/oauth2/v2.0/token'
 MS_GRAPH_ME_URL = 'https://graph.microsoft.com/v1.0/me'
+GITHUB_AUTH_URL = 'https://github.com/login/oauth/authorize'
+GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token'
+GITHUB_USER_URL = 'https://api.github.com/user'
+GITHUB_SCOPES = ['repo', 'read:user']
+
 MS_SCOPES = [
     'https://graph.microsoft.com/Mail.ReadWrite',
     'https://graph.microsoft.com/User.Read',
+    'https://graph.microsoft.com/Chat.Read',
+    'https://graph.microsoft.com/Chat.ReadWrite',
+    'https://graph.microsoft.com/ChatMessage.Send',
     'offline_access',
 ]
 
@@ -88,6 +98,16 @@ def redirect_uri(provider: Provider) -> str:
 
 
 def build_authorize_url(provider: Provider, state: str) -> str:
+    if provider == 'github':
+        if not GITHUB_CLIENT_ID:
+            raise RuntimeError('GITHUB_CLIENT_ID is not configured')
+        params = {
+            'client_id': GITHUB_CLIENT_ID,
+            'redirect_uri': redirect_uri(provider),
+            'scope': ' '.join(GITHUB_SCOPES),
+            'state': state,
+        }
+        return f'{GITHUB_AUTH_URL}?{urlencode(params)}'
     if provider == 'google':
         if not GOOGLE_CLIENT_ID:
             raise RuntimeError('GOOGLE_CLIENT_ID is not configured')
@@ -116,7 +136,44 @@ def build_authorize_url(provider: Provider, state: str) -> str:
 async def exchange_code(provider: Provider, code: str) -> OAuthTokenBundle:
     if provider == 'google':
         return await exchange_google(code)
+    if provider == 'github':
+        return await exchange_github(code)
     return await exchange_microsoft(code)
+
+
+async def exchange_github(code: str) -> OAuthTokenBundle:
+    if not GITHUB_CLIENT_ID or not GITHUB_CLIENT_SECRET:
+        raise RuntimeError('GitHub OAuth credentials are not configured')
+    async with httpx2.AsyncClient(timeout=httpx2.Timeout(30.0)) as client:
+        token_response = await client.post(
+            GITHUB_TOKEN_URL,
+            headers={'Accept': 'application/json'},
+            data={
+                'client_id': GITHUB_CLIENT_ID,
+                'client_secret': GITHUB_CLIENT_SECRET,
+                'code': code,
+                'redirect_uri': redirect_uri('github'),
+            },
+        )
+        token_response.raise_for_status()
+        token_payload = token_response.json()
+        access_token = token_payload.get('access_token')
+        refresh_token = token_payload.get('refresh_token') or access_token
+        if not refresh_token:
+            raise ValueError('GitHub did not return a token')
+        user_resp = await client.get(
+            GITHUB_USER_URL,
+            headers={'Authorization': f'Bearer {access_token}', 'Accept': 'application/json'},
+        )
+        user_resp.raise_for_status()
+        login = user_resp.json().get('login') or 'github-user'
+    return OAuthTokenBundle(
+        refresh_token=refresh_token,
+        access_token=access_token,
+        access_token_expires_at=None,
+        mailbox_email=login,
+        provider_account_id=login,
+    )
 
 
 async def exchange_google(code: str) -> OAuthTokenBundle:

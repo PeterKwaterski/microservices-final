@@ -169,6 +169,39 @@ class OpenAiProvider:
             reply_id=reply_id,
         )
 
+    async def classify_teams_message(self, message, *, prompt_block: str = '') -> str:
+        body = message.body_text if hasattr(message, 'body_text') else str(message)
+        system = (
+            'Classify Teams chat message for assistant. Categories: draft_ready, needs_attention, ignore. JSON: {"category":"..."}'
+        )
+        response = await self._client.chat.completions.create(
+            model=OPENAI_CLASSIFY_MODEL,
+            messages=[
+                {'role': 'system', 'content': system_with_context(system, prompt_block)},
+                {'role': 'user', 'content': body[:6000]},
+            ],
+            response_format={'type': 'json_object'},
+            temperature=0,
+        )
+        import json as _json
+
+        data = _json.loads(response.choices[0].message.content or '{}')
+        cat = data.get('category', 'needs_attention')
+        if cat not in {'draft_ready', 'needs_attention', 'ignore'}:
+            cat = 'needs_attention'
+        return cat
+
+    async def generate_teams_reply(self, thread_text: str) -> str:
+        response = await self._client.chat.completions.create(
+            model=OPENAI_MODEL,
+            messages=[
+                {'role': 'system', 'content': 'Draft a concise Teams chat reply.'},
+                {'role': 'user', 'content': thread_text[:6000]},
+            ],
+            temperature=0.4,
+        )
+        return (response.choices[0].message.content or '').strip()
+
     async def generate_briefing_narrative(
         self,
         *,

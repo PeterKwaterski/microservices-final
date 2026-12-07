@@ -7,6 +7,8 @@ DATABASE_URL = os.getenv('DATABASE_URL')
 ASYNC_DB_URL = f'postgresql+asyncpg://{DATABASE_URL}'
 
 AGENT_ORCHESTRATOR_URL = os.getenv('AGENT_ORCHESTRATOR_URL')
+CONNECTION_SERVICE_URL = os.getenv('CONNECTION_SERVICE_URL', 'http://localhost:8004')
+INTERNAL_SERVICE_SECRET = os.getenv('INTERNAL_SERVICE_SECRET', '')
 TIMEOUT = os.getenv('TIMEOUT')
 _draft_gen = os.getenv('DRAFT_GENERATION_TIMEOUT', os.getenv('TIMEOUT', '120'))
 DRAFT_GENERATION_TIMEOUT = float(_draft_gen) if _draft_gen else 120.0

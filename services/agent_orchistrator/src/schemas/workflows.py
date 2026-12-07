@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-TriggerType = Literal['email_ingest', 'schedule', 'manual']
+TriggerType = Literal['email_ingest', 'teams_ingest', 'github_ingest', 'schedule', 'manual']
 
 
 class WorkflowStep(BaseModel):

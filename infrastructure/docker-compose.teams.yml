@@ -1,0 +1,56 @@
+services:
+  teams-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${TEAMS_POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${TEAMS_POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${TEAMS_POSTGRES_DB:-teams_db}
+    volumes:
+      - teams_postgres_data:/var/lib/postgresql/data
+      - ./database/teams-init:/docker-entrypoint-initdb.d
+    ports:
+      - "5437:5432"
+
+  teams-api:
+    build:
+      context: ../services/teams_service
+    environment:
+      DATABASE_URL: ${TEAMS_POSTGRES_USER:-postgres}:${TEAMS_POSTGRES_PASSWORD:-postgres}@teams-db:5432/${TEAMS_POSTGRES_DB:-teams_db}
+      CONNECTION_SERVICE_URL: http://connection-service:8004
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-dev-internal-secret}
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-common}
+      WEBHOOK_PUBLIC_BASE_URL: ${TEAMS_WEBHOOK_PUBLIC_BASE_URL:-http://localhost:8005}
+    depends_on:
+      - teams-db
+      - redpanda
+      - connection-service
+    ports:
+      - "8005:8005"
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8005"]
+
+  teams-sync:
+    build:
+      context: ../services/teams_service
+    environment:
+      DATABASE_URL: ${TEAMS_POSTGRES_USER:-postgres}:${TEAMS_POSTGRES_PASSWORD:-postgres}@teams-db:5432/${TEAMS_POSTGRES_DB:-teams_db}
+      CONNECTION_SERVICE_URL: http://connection-service:8004
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-dev-internal-secret}
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-common}
+      WEBHOOK_PUBLIC_BASE_URL: ${TEAMS_WEBHOOK_PUBLIC_BASE_URL:-http://localhost:8005}
+      DELTA_SYNC_INTERVAL_SECONDS: ${TEAMS_DELTA_SYNC_INTERVAL_SECONDS:-120}
+    depends_on:
+      - teams-db
+      - redpanda
+      - connection-service
+    ports:
+      - "8006:8006"
+    command: ["python", "-m", "worker.main"]
+
+volumes:
+  teams_postgres_data:

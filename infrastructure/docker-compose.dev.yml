@@ -1,6 +1,9 @@
 include:
   - path: docker-compose.email.yml
   - path: docker-compose.context.yml
+  - path: docker-compose.connections.yml
+  - path: docker-compose.teams.yml
+  - path: docker-compose.github.yml
   - path: docker-compose.orchestrator.yml
   - path: docker-compose.gateway.yml
   - path: docker-compose.frontend.yml
@@ -13,6 +16,9 @@ services:
       CRON_SECRET: ${CRON_SECRET:-dev-cron-secret}
     depends_on:
       - email-api
+      - teams-api
+      - github-service
+      - connection-service
       - redpanda
       - context-service
       - orchestrator-db
@@ -20,6 +26,9 @@ services:
   api-gateway:
     environment:
       EMAIL_SERVICE_URL: http://email-api:8000
+      CONNECTION_SERVICE_URL: http://connection-service:8004
+      TEAMS_SERVICE_URL: http://teams-api:8005
+      GITHUB_SERVICE_URL: http://github-service:8007
       AGENT_ORCHESTRATOR_URL: http://agent-orchestrator:8002
       CRON_SECRET: ${CRON_SECRET:-dev-cron-secret}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}

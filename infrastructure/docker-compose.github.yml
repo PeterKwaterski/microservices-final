@@ -1,0 +1,34 @@
+services:
+  github-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${GITHUB_POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${GITHUB_POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${GITHUB_POSTGRES_DB:-github_db}
+    volumes:
+      - github_postgres_data:/var/lib/postgresql/data
+      - ./database/github-init:/docker-entrypoint-initdb.d
+    ports:
+      - "5438:5432"
+
+  github-service:
+    build:
+      context: ../services/github_service
+    environment:
+      DATABASE_URL: ${GITHUB_POSTGRES_USER:-postgres}:${GITHUB_POSTGRES_PASSWORD:-postgres}@github-db:5432/${GITHUB_POSTGRES_DB:-github_db}
+      CONNECTION_SERVICE_URL: http://connection-service:8004
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-dev-internal-secret}
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+    depends_on:
+      - github-db
+      - redpanda
+      - connection-service
+    ports:
+      - "8007:8007"
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8007"]
+
+volumes:
+  github_postgres_data:

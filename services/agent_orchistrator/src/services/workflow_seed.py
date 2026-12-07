@@ -7,6 +7,8 @@ from services.system_workflows import (
     SYSTEM_BRIEFING_INSTRUCTIONS,
     SYSTEM_CLASSIFY_COMPILED,
     SYSTEM_CLASSIFY_INSTRUCTIONS,
+    SYSTEM_TEAMS_COMPILED,
+    SYSTEM_TEAMS_INSTRUCTIONS,
 )
 
 
@@ -19,6 +21,14 @@ async def ensure_system_workflows(session: AsyncSession, user_id: str) -> None:
             'trigger_type': 'email_ingest',
             'priority': 10,
             'compiled_steps': SYSTEM_CLASSIFY_COMPILED,
+        },
+        {
+            'system_key': 'teams_chat_assistant',
+            'name': 'Teams chat assistant',
+            'instructions': SYSTEM_TEAMS_INSTRUCTIONS,
+            'trigger_type': 'teams_ingest',
+            'priority': 15,
+            'compiled_steps': SYSTEM_TEAMS_COMPILED,
         },
         {
             'system_key': 'daily_briefing',

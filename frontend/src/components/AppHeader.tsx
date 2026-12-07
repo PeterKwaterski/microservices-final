@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 const links = [
   { to: "/briefing", label: "Briefing" },
   { to: "/mail", label: "Mail" },
+  { to: "/teams", label: "Teams" },
   { to: "/workflows", label: "Workflows" },
   { to: "/memory", label: "Memory" },
   { to: "/settings/accounts", label: "Accounts" },

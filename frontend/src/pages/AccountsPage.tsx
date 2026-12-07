@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAccounts, useConnectProvider, useDisconnectAccount } from "../hooks/useAccounts";
+import { GithubRepoPicker } from "../components/accounts/GithubRepoPicker";
 import type { ProviderName } from "../types/accounts";
 
 export function AccountsPage() {
@@ -55,7 +56,8 @@ export function AccountsPage() {
       <main className="max-w-2xl mx-auto p-6 space-y-6">
         {flash && <p className="text-sm text-white/80 bg-surface-elevated border border-border rounded px-3 py-2">{flash}</p>}
         <p className="text-sm text-muted">
-          Connect Google or Microsoft so mail can sync. OAuth completes on the gateway and returns here.
+          Microsoft connect enables mail and Teams chat. Google enables mail. GitHub enables workflow issue
+          creation on repos you select below.
         </p>
         <div className="flex gap-3">
           <button
@@ -64,7 +66,7 @@ export function AccountsPage() {
             disabled={connect.isPending}
             onClick={() => handleConnect("microsoft")}
           >
-            Connect Microsoft
+            Connect Microsoft (Mail + Teams)
           </button>
           <button
             type="button"
@@ -73,6 +75,14 @@ export function AccountsPage() {
             onClick={() => handleConnect("google")}
           >
             Connect Google
+          </button>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={connect.isPending}
+            onClick={() => handleConnect("github")}
+          >
+            Connect GitHub
           </button>
         </div>
         {isLoading && <p className="text-sm text-muted">Loading accounts…</p>}
@@ -87,6 +97,7 @@ export function AccountsPage() {
                 <p className="font-medium">{account.mailbox_email}</p>
                 <p className="text-xs text-muted capitalize">
                   {account.provider} · {account.status}
+                  {account.capabilities?.length ? ` · ${account.capabilities.join(", ")}` : ""}
                   {account.backfill_completed_at ? " · sync ready" : " · backfill in progress"}
                 </p>
                 {account.backfill_error && (
@@ -107,6 +118,7 @@ export function AccountsPage() {
         {!isLoading && (data?.items.length ?? 0) === 0 && (
           <p className="text-sm text-muted">No mailboxes connected yet.</p>
         )}
+        <GithubRepoPicker />
       </main>
     </div>
   );

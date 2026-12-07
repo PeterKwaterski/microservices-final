@@ -1,0 +1,31 @@
+services:
+  connections-db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${CONNECTIONS_POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${CONNECTIONS_POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${CONNECTIONS_POSTGRES_DB:-connections_db}
+    volumes:
+      - connections_postgres_data:/var/lib/postgresql/data
+      - ./database/connections-init:/docker-entrypoint-initdb.d
+    ports:
+      - "5436:5432"
+
+  connection-service:
+    build:
+      context: ../services/connection_service
+    environment:
+      DATABASE_URL: ${CONNECTIONS_POSTGRES_USER:-postgres}:${CONNECTIONS_POSTGRES_PASSWORD:-postgres}@connections-db:5432/${CONNECTIONS_POSTGRES_DB:-connections_db}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      KAFKA_TOPIC_CONNECTION_CHANGED: mailbox.connection.changed
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-dev-internal-secret}
+    depends_on:
+      - connections-db
+      - redpanda
+    ports:
+      - "8004:8004"
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8004"]
+
+volumes:
+  connections_postgres_data:
