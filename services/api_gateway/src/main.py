@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from config import FRONTEND_ORIGIN
 from routes.accounts import router as accounts_router
 from routes.emails import router as email_router
+from routes.workflows import router as workflows_router
 
 app = FastAPI()
 
@@ -19,3 +20,4 @@ app.add_middleware(
 
 app.include_router(email_router)
 app.include_router(accounts_router)
+app.include_router(workflows_router)

@@ -1,5 +1,5 @@
 import { Navigate } from "react-router-dom";
 
 export function HomePage() {
-  return <Navigate to="/mail" replace />;
+  return <Navigate to="/briefing" replace />;
 }

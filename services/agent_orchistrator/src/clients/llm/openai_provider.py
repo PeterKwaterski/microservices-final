@@ -3,7 +3,7 @@ from uuid import UUID
 
 from openai import AsyncOpenAI
 
-from config import OPENAI_API_KEY, OPENAI_CLASSIFY_MODEL, OPENAI_MODEL
+from config import OPENAI_API_KEY, OPENAI_CLASSIFY_MODEL, OPENAI_COMPILE_MODEL, OPENAI_MODEL
 from schemas.context import ProposedFact
 from schemas.emails import (
     ClassifyAndExtractResult,
@@ -168,6 +168,90 @@ class OpenAiProvider:
             body_html=data.get('body_html'),
             reply_id=reply_id,
         )
+
+    async def generate_briefing_narrative(
+        self,
+        *,
+        stats: dict,
+        prompt_block: str = '',
+    ) -> str:
+        system_base = (
+            'You are a proactive workplace assistant. Write a concise, actionable morning briefing '
+            'in markdown for the user based on mailbox stats and memory. Use short sections and bullets.'
+        )
+        user_content = f'Mailbox stats JSON:\n{json.dumps(stats, default=str)}'
+        response = await self._client.chat.completions.create(
+            model=OPENAI_MODEL,
+            messages=[
+                {'role': 'system', 'content': system_with_context(system_base, prompt_block)},
+                {'role': 'user', 'content': user_content},
+            ],
+            temperature=0.5,
+        )
+        return (response.choices[0].message.content or '').strip()
+
+    async def compile_workflow_steps(
+        self,
+        *,
+        name: str,
+        instructions: str,
+        trigger_type: str,
+        tool_catalog: list[dict[str, str]],
+    ) -> dict:
+        tools_text = '\n'.join(
+            f"- {t['name']}: {t.get('description', '')}" for t in tool_catalog
+        )
+        system = f"""You compile user workflow instructions into a JSON execution plan.
+Available tools:
+{tools_text}
+
+Rules:
+- steps must be type "tool" with unique ids s1, s2, ...
+- use template refs like {{{{event.email_id}}}} and {{{{steps.s1.category}}}}
+- only use listed tools
+- trigger_type is {trigger_type}
+
+Respond with JSON only matching: {{"version":1,"tools_available":["..."],"steps":[{{"id":"s1","type":"tool","tool":"...","inputs":{{}}}}]}}"""
+        response = await self._client.chat.completions.create(
+            model=OPENAI_COMPILE_MODEL,
+            messages=[
+                {'role': 'system', 'content': system},
+                {
+                    'role': 'user',
+                    'content': f'Workflow name: {name}\nInstructions:\n{instructions}',
+                },
+            ],
+            response_format={'type': 'json_object'},
+            temperature=0,
+        )
+        text = response.choices[0].message.content or '{}'
+        return json.loads(text)
+
+    async def parse_memory_command(
+        self,
+        *,
+        instruction: str,
+        facts: list[dict],
+        prompt_block: str = '',
+    ) -> dict:
+        system = (
+            'Apply the user instruction to their memory facts. '
+            'Return JSON: {"deactivate_ids":["uuid",...],"proposed_facts":[{"fact_type":"...","summary":"...","entity":null,"confidence":0.9,"evidence":null}],"message":"..."}'
+        )
+        user = (
+            f'Instruction: {instruction}\n\nActive facts:\n'
+            f'{json.dumps(facts, default=str)}'
+        )
+        response = await self._client.chat.completions.create(
+            model=OPENAI_CLASSIFY_MODEL,
+            messages=[
+                {'role': 'system', 'content': system_with_context(system, prompt_block)},
+                {'role': 'user', 'content': user},
+            ],
+            response_format={'type': 'json_object'},
+            temperature=0,
+        )
+        return json.loads(response.choices[0].message.content or '{}')
 
     def _thread_text(self, thread: ThreadResponse) -> str:
         lines: list[str] = []

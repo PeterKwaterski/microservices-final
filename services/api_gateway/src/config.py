@@ -4,6 +4,8 @@ import os
 load_dotenv()
 
 EMAIL_SERVICE_URL = os.getenv('EMAIL_SERVICE_URL')
+AGENT_ORCHESTRATOR_URL = os.getenv('AGENT_ORCHESTRATOR_URL', 'http://localhost:8002')
+CRON_SECRET = os.getenv('CRON_SECRET', '')
 TIMEOUT = os.getenv('TIMEOUT')
 _draft_gen = os.getenv('DRAFT_GENERATION_TIMEOUT', os.getenv('TIMEOUT', '120'))
 DRAFT_GENERATION_TIMEOUT = float(_draft_gen) if _draft_gen else 120.0

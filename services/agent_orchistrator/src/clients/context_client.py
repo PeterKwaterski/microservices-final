@@ -70,3 +70,43 @@ async def query_context(
         return ContextQueryResponse.model_validate(response.json())
     except ValidationError as e:
         raise ContextClientError('Invalid response from context service', status_code=502) from e
+
+
+async def list_facts(
+    caller: CallerContext,
+    *,
+    page: int = 1,
+    page_size: int = 50,
+) -> dict:
+    if not CONTEXT_SERVICE_URL:
+        return {'items': [], 'total': 0, 'page': page, 'page_size': page_size}
+    try:
+        async with httpx2.AsyncClient(
+            base_url=CONTEXT_SERVICE_URL,
+            timeout=client_timeout(),
+        ) as client:
+            response = await client.get(
+                '/internal/context/facts',
+                params={'page': page, 'page_size': page_size, 'user_id': caller.user_id},
+                headers=outbound_headers(caller),
+            )
+            response.raise_for_status()
+            return response.json()
+    except httpx2.HTTPError as e:
+        raise ContextClientError(str(e), 502) from e
+
+
+async def deactivate_fact(caller: CallerContext, fact_id) -> None:
+    if not CONTEXT_SERVICE_URL:
+        return
+    async with httpx2.AsyncClient(
+        base_url=CONTEXT_SERVICE_URL,
+        timeout=client_timeout(),
+    ) as client:
+        response = await client.post(
+            f'/internal/context/facts/{fact_id}/deactivate',
+            json={'user_id': caller.user_id},
+            headers=outbound_headers(caller),
+        )
+        if response.status_code >= 400:
+            raise ContextClientError(response.text or 'deactivate failed', response.status_code)

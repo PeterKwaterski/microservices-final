@@ -4,6 +4,8 @@ services:
       context: ../services/api_gateway
     environment:
       EMAIL_SERVICE_URL: ${EMAIL_SERVICE_URL:-http://host.docker.internal:8000}
+      AGENT_ORCHESTRATOR_URL: ${AGENT_ORCHESTRATOR_URL:-http://agent-orchestrator:8002}
+      CRON_SECRET: ${CRON_SECRET:-dev-cron-secret}
       TIMEOUT: ${TIMEOUT:-30.0}
       DRAFT_GENERATION_TIMEOUT: ${DRAFT_GENERATION_TIMEOUT:-120}
       AUTH0_DOMAIN: ${AUTH0_DOMAIN:-}

@@ -1,19 +1,27 @@
 include:
   - path: docker-compose.email.yml
   - path: docker-compose.context.yml
+  - path: docker-compose.orchestrator.yml
   - path: docker-compose.gateway.yml
   - path: docker-compose.frontend.yml
 
 services:
   agent-orchestrator:
+    environment:
+      DATABASE_URL: ${ORCHESTRATOR_POSTGRES_USER:-postgres}:${ORCHESTRATOR_POSTGRES_PASSWORD:-postgres}@orchestrator-db:5432/${ORCHESTRATOR_POSTGRES_DB:-orchestrator_db}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
+      CRON_SECRET: ${CRON_SECRET:-dev-cron-secret}
     depends_on:
       - email-api
       - redpanda
       - context-service
+      - orchestrator-db
 
   api-gateway:
     environment:
       EMAIL_SERVICE_URL: http://email-api:8000
+      AGENT_ORCHESTRATOR_URL: http://agent-orchestrator:8002
+      CRON_SECRET: ${CRON_SECRET:-dev-cron-secret}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
       OAUTH_REDIRECT_BASE_URL: ${OAUTH_REDIRECT_BASE_URL:-http://localhost:8080}

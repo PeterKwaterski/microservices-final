@@ -89,8 +89,14 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
       OPENAI_CLASSIFY_MODEL: ${OPENAI_CLASSIFY_MODEL:-}
+      OPENAI_COMPILE_MODEL: ${OPENAI_COMPILE_MODEL:-}
       CONTEXT_SERVICE_URL: http://context-service:8003
       KAFKA_TOPIC_CONTEXT_FACTS_PROPOSED: context.facts.proposed
+      DATABASE_URL: ${ORCHESTRATOR_POSTGRES_USER:-postgres}:${ORCHESTRATOR_POSTGRES_PASSWORD:-postgres}@orchestrator-db:5432/${ORCHESTRATOR_POSTGRES_DB:-orchestrator_db}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
+      CRON_SECRET: ${CRON_SECRET:-dev-cron-secret}
+      GITHUB_MCP_SSE_URL: ${GITHUB_MCP_SSE_URL:-}
+      SLACK_MCP_SSE_URL: ${SLACK_MCP_SSE_URL:-}
     depends_on:
       - email-api
       - redpanda

@@ -7,6 +7,8 @@
    Or Bash: `bash infrastructure/scripts/start-stack.sh`
 3. Open **http://localhost:3000** (UI proxies `/api` to the gateway).
 
+Set `TOKEN_ENCRYPTION_KEY` (Fernet) and `CRON_SECRET` in root `.env` for orchestrator MCP secrets and scheduled workflows.
+
 ## Smoke checklist
 
 1. Sign in via Auth0 on the UI.
@@ -15,6 +17,15 @@
 4. Open a thread in Review — an **AI draft** should auto-load in the composer (no need to click Generate if the pipeline already stored one).
 5. Edit and **Send**; with multiple mailboxes, pick **Send from** in the composer.
 6. Use the top-bar mailbox filter to narrow the list.
+7. Open **Briefing** — refresh or wait for cron (`POST /cron/workflows/run` with `Authorization: Bearer $CRON_SECRET` on gateway :8080).
+8. Open **Workflows** — toggle system classify workflow; add a skill or MCP connection.
+9. Open **Memory** — review facts; try a natural-language memory command.
+
+## Cron (scheduled workflows)
+
+```bash
+curl -X POST "http://localhost:8080/cron/workflows/run" -H "Authorization: Bearer dev-cron-secret"
+```
 
 ## Service ports
 
@@ -26,6 +37,7 @@
 | Email sync (webhooks) | 8001 |
 | Agent orchestrator | 8002 |
 | Context service | 8003 |
+| Postgres (orchestrator) | 5435 |
 | Postgres (context) | 5434 |
 | Redpanda Kafka | 9092 |
 | Postgres (email) | 5433 |

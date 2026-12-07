@@ -1,6 +1,14 @@
 import { API_BASE } from "../config";
 import type { ConnectionListResponse, ProviderName } from "../types/accounts";
 import type {
+  BriefingLatest,
+  McpCatalogItem,
+  McpConnection,
+  MemoryFactsResponse,
+  Workflow,
+  WorkflowListResponse,
+} from "../types/workflows";
+import type {
   DraftDetailResponse,
   DraftResponse,
   DraftSendOverrides,
@@ -102,6 +110,76 @@ export function createGatewayClient(getToken: () => Promise<string>) {
     disconnectAccount(mailboxEmail: string) {
       return request<unknown>(`/accounts/${encodeURIComponent(mailboxEmail)}`, {
         method: "DELETE",
+      });
+    },
+
+    listWorkflows() {
+      return request<WorkflowListResponse>("/workflows");
+    },
+
+    createWorkflow(body: Record<string, unknown>) {
+      return request<Workflow>("/workflows", { method: "POST", body: JSON.stringify(body) });
+    },
+
+    updateWorkflow(id: string, body: Record<string, unknown>) {
+      return request<Workflow>(`/workflows/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+    },
+
+    deleteWorkflow(id: string) {
+      return request<void>(`/workflows/${id}`, { method: "DELETE" });
+    },
+
+    compileWorkflow(id: string) {
+      return request<Workflow>(`/workflows/${id}/compile`, { method: "POST" });
+    },
+
+    runWorkflow(id: string, body: Record<string, unknown> = {}) {
+      return request<{ status: string }>(`/workflows/${id}/run`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+    },
+
+    listMcpCatalog() {
+      return request<McpCatalogItem[]>("/integrations/mcp/catalog");
+    },
+
+    listMcpConnections() {
+      return request<McpConnection[]>("/integrations/mcp");
+    },
+
+    createMcpConnection(body: Record<string, unknown>) {
+      return request<McpConnection>("/integrations/mcp", {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+    },
+
+    deleteMcpConnection(id: string) {
+      return request<void>(`/integrations/mcp/${id}`, { method: "DELETE" });
+    },
+
+    testMcpConnection(id: string) {
+      return request<{ tools: unknown[] }>(`/integrations/mcp/${id}/test`, { method: "POST" });
+    },
+
+    getLatestBriefing() {
+      return request<BriefingLatest>("/briefing/latest");
+    },
+
+    listMemoryFacts(page = 1, page_size = 50) {
+      const search = new URLSearchParams({ page: String(page), page_size: String(page_size) });
+      return request<MemoryFactsResponse>(`/memory/facts?${search}`);
+    },
+
+    deactivateMemoryFact(id: string) {
+      return request<void>(`/memory/facts/${id}/deactivate`, { method: "POST" });
+    },
+
+    memoryCommand(instruction: string) {
+      return request<{ message: string }>("/memory/command", {
+        method: "POST",
+        body: JSON.stringify({ instruction }),
       });
     },
 

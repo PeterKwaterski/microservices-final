@@ -31,6 +31,13 @@ class EmailDetail(BaseModel):
     attachments: list
 
 
+class EmailListResponse(BaseModel):
+    items: list[EmailSummary]
+    total: int
+    page: int
+    page_size: int
+
+
 class ThreadResponse(BaseModel):
     thread_id: UUID
     messages: list[EmailDetail]

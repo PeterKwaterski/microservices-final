@@ -5,8 +5,11 @@ import { GatewayProvider } from "./api/GatewayContext";
 import { AuthGate } from "./auth/AuthGate";
 import { AUTH0_AUDIENCE, AUTH0_CLIENT_ID, AUTH0_DOMAIN, authConfigured } from "./config";
 import { AccountsPage } from "./pages/AccountsPage";
+import { BriefingPage } from "./pages/BriefingPage";
 import { HomePage } from "./pages/HomePage";
 import { MailPage } from "./pages/MailPage";
+import { MemoryPage } from "./pages/MemoryPage";
+import { WorkflowsPage } from "./pages/WorkflowsPage";
 import "./index.css";
 
 const queryClient = new QueryClient({
@@ -20,7 +23,10 @@ function AuthenticatedApp() {
     <GatewayProvider>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/briefing" element={<BriefingPage />} />
         <Route path="/mail" element={<MailPage />} />
+        <Route path="/workflows" element={<WorkflowsPage />} />
+        <Route path="/memory" element={<MemoryPage />} />
         <Route path="/settings/accounts" element={<AccountsPage />} />
       </Routes>
     </GatewayProvider>

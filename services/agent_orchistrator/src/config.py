@@ -20,6 +20,16 @@ KAFKA_TOPIC_CONTEXT_FACTS_PROPOSED = os.getenv(
 OPENAI_API_KEY = os.getenv('OPENAI_API_KEY')
 OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4.1-mini')
 OPENAI_CLASSIFY_MODEL = os.getenv('OPENAI_CLASSIFY_MODEL', OPENAI_MODEL)
+OPENAI_COMPILE_MODEL = os.getenv('OPENAI_COMPILE_MODEL', OPENAI_MODEL)
+
+DATABASE_URL = os.getenv('DATABASE_URL')
+ASYNC_DB_URL = (
+    f'postgresql+asyncpg://{DATABASE_URL}' if DATABASE_URL else None
+)
+
+CRON_SECRET = os.getenv('CRON_SECRET', '')
+GITHUB_MCP_SSE_URL = os.getenv('GITHUB_MCP_SSE_URL', '')
+SLACK_MCP_SSE_URL = os.getenv('SLACK_MCP_SSE_URL', '')
 
 WORKER_HOST = os.getenv('WORKER_HOST', '0.0.0.0')
 _worker_port = os.getenv('WORKER_PORT', '8002')

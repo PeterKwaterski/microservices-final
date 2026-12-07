@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-FactSource = Literal['email_ingest', 'draft_generation']
+FactSource = Literal['email_ingest', 'draft_generation', 'user_memory', 'workflow']
 MergeAction = Literal['insert', 'supersede', 'ignore']
 
 
@@ -45,6 +45,26 @@ class ContextQueryItem(BaseModel):
 class ContextQueryResponse(BaseModel):
     items: list[ContextQueryItem] = Field(default_factory=list)
     prompt_block: str = ''
+
+
+class FactsListItem(BaseModel):
+    id: UUID
+    fact_type: str
+    summary: str
+    entity: str | None = None
+    source: str
+    created_at: datetime
+
+
+class FactsListResponse(BaseModel):
+    items: list[FactsListItem]
+    total: int
+    page: int
+    page_size: int
+
+
+class FactDeactivateRequest(BaseModel):
+    user_id: str
 
 
 class MergeDecision(BaseModel):

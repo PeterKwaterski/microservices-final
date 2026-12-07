@@ -11,6 +11,7 @@ from schemas.emails import (
     AgentFailureUpsertRequest,
     DraftResponse,
     EmailDetail,
+    EmailListResponse,
     GeneratedDraftContent,
     MoveMessageRequest,
     MoveMessageResponse,
@@ -38,6 +39,30 @@ def outbound_headers(caller: CallerContext) -> dict[str, str]:
     if caller.authorization:
         headers['Authorization'] = caller.authorization
     return headers
+
+
+async def list_emails(
+    caller: CallerContext,
+    *,
+    page: int = 1,
+    page_size: int = 20,
+    folder_semantic: str | None = None,
+    mailbox_email: str | None = None,
+    query: str | None = None,
+) -> EmailListResponse:
+    headers = outbound_headers(caller)
+    params: dict[str, str | int] = {'page': page, 'page_size': page_size}
+    if folder_semantic:
+        params['folder_semantic'] = folder_semantic
+    if mailbox_email:
+        params['mailbox_email'] = mailbox_email
+    if query:
+        params['query'] = query
+    async with httpx2.AsyncClient(base_url=EMAIL_SERVICE_URL, timeout=client_timeout()) as client:
+        response = await client.get('/emails', params=params, headers=headers)
+        if response.status_code >= 400:
+            raise EmailClientError(response.text or 'list emails failed', response.status_code)
+        return EmailListResponse.model_validate(response.json())
 
 
 async def get_email(caller: CallerContext, email_id: UUID) -> EmailDetail:

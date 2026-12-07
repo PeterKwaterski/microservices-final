@@ -6,7 +6,13 @@ import uvicorn
 from fastapi import FastAPI
 
 from config import RETRY_POLL_INTERVAL_SECONDS, WORKER_HOST, WORKER_PORT
+from db.session import close_db, init_db
+from routes.briefing import router as briefing_router
+from routes.cron import router as cron_router
 from routes.drafts import router as drafts_router
+from routes.integrations import router as integrations_router
+from routes.memory import router as memory_router
+from routes.workflows import router as workflows_router
 from worker.kafka.message_ingested_consumer import run_message_ingested_consumer
 from worker.kafka.producer import close_producer
 from worker.jobs.retry_failures import run_failure_retry_sweep
@@ -29,6 +35,7 @@ async def retry_loop(stop_event: asyncio.Event) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await init_db()
     stop_event = asyncio.Event()
     tasks = [
         asyncio.create_task(
@@ -43,11 +50,17 @@ async def lifespan(app: FastAPI):
     for task in tasks:
         await task
     await close_producer()
+    await close_db()
 
 
 def create_app() -> FastAPI:
     app = FastAPI(lifespan=lifespan)
     app.include_router(drafts_router)
+    app.include_router(workflows_router)
+    app.include_router(integrations_router)
+    app.include_router(briefing_router)
+    app.include_router(memory_router)
+    app.include_router(cron_router)
 
     @app.get('/health')
     async def health():

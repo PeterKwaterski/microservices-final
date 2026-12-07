@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-FactSource = Literal['email_ingest', 'draft_generation']
+FactSource = Literal['email_ingest', 'draft_generation', 'user_memory', 'workflow']
 
 
 class ProposedFact(BaseModel):

@@ -1,7 +1,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import ContextFact, ContextIngestDedup
@@ -87,6 +87,45 @@ async def get_dedup(
     )
     result = await session.execute(stmt)
     return result.scalar_one_or_none()
+
+
+async def list_active_facts(
+    session: AsyncSession,
+    *,
+    user_id: str,
+    page: int,
+    page_size: int,
+) -> tuple[list[ContextFact], int]:
+    offset = max(page - 1, 0) * page_size
+    count_stmt = select(func.count()).select_from(ContextFact).where(
+        ContextFact.user_id == user_id,
+        ContextFact.active.is_(True),
+    )
+    total = int((await session.execute(count_stmt)).scalar_one())
+    stmt = (
+        select(ContextFact)
+        .where(ContextFact.user_id == user_id, ContextFact.active.is_(True))
+        .order_by(ContextFact.updated_at.desc())
+        .offset(offset)
+        .limit(page_size)
+    )
+    result = await session.execute(stmt)
+    return list(result.scalars().all()), total
+
+
+async def deactivate_fact(
+    session: AsyncSession,
+    *,
+    user_id: str,
+    fact_id: uuid.UUID,
+) -> bool:
+    stmt = (
+        update(ContextFact)
+        .where(ContextFact.id == fact_id, ContextFact.user_id == user_id)
+        .values(active=False)
+    )
+    result = await session.execute(stmt)
+    return (result.rowcount or 0) > 0
 
 
 async def record_dedup(
