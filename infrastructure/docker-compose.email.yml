@@ -35,7 +35,8 @@ services:
 
   email-api:
     build:
-      context: ../services/email_service
+      context: ..
+      dockerfile: services/email_service/Dockerfile
     environment:
       DATABASE_URL: ${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@email-db:5432/email_db
       CONNECTION_SERVICE_URL: http://connection-service:8004
@@ -43,7 +44,14 @@ services:
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       AGENT_ORCHESTRATOR_URL: http://agent-orchestrator:8002
+      USER_ACTION_SECRET: ${USER_ACTION_SECRET:-dev-user-action-secret}
       DRAFT_GENERATION_TIMEOUT: ${DRAFT_GENERATION_TIMEOUT:-120}
+      # Provider OAuth client: needed to refresh tokens when moving/sending mail.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-common}
     depends_on:
       - email-db
       - redpanda
@@ -63,7 +71,8 @@ services:
 
   email-sync:
     build:
-      context: ../services/email_service
+      context: ..
+      dockerfile: services/email_service/Dockerfile
     environment:
       DATABASE_URL: ${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@email-db:5432/email_db
       CONNECTION_SERVICE_URL: http://connection-service:8004
@@ -72,10 +81,13 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       WEBHOOK_PUBLIC_BASE_URL: ${WEBHOOK_PUBLIC_BASE_URL:-http://localhost:8001}
       GOOGLE_PUBSUB_TOPIC: ${GOOGLE_PUBSUB_TOPIC:-}
+      GOOGLE_PUBSUB_PUSH_AUDIENCE: ${GOOGLE_PUBSUB_PUSH_AUDIENCE:-}
+      GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT: ${GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
       MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-common}
     depends_on:
       - email-db
       - redpanda
@@ -85,8 +97,10 @@ services:
 
   agent-orchestrator:
     build:
-      context: ../services/agent_orchistrator
+      context: ..
+      dockerfile: services/agent_orchistrator/Dockerfile
     environment:
+      USER_ACTION_SECRET_SHA256: ${USER_ACTION_SECRET_SHA256:-feecaad1049e696ff848443a02ba0baad1416bd23409d38ab1372eca543d9e47}
       TEAMS_SERVICE_URL: http://teams-api:8005
       GITHUB_SERVICE_URL: http://github-service:8007
       EMAIL_SERVICE_URL: http://email-api:8000

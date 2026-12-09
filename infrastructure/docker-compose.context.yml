@@ -13,8 +13,10 @@ services:
 
   context-service:
     build:
-      context: ../services/context-service
+      context: ..
+      dockerfile: services/context-service/Dockerfile
     environment:
+      USER_ACTION_SECRET_SHA256: ${USER_ACTION_SECRET_SHA256:-feecaad1049e696ff848443a02ba0baad1416bd23409d38ab1372eca543d9e47}
       DATABASE_URL: ${CONTEXT_POSTGRES_USER:-postgres}:${CONTEXT_POSTGRES_PASSWORD:-postgres}@context-db:5432/${CONTEXT_POSTGRES_DB:-context_db}
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}

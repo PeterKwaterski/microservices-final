@@ -7,10 +7,53 @@ include:
   - path: docker-compose.orchestrator.yml
   - path: docker-compose.gateway.yml
   - path: docker-compose.frontend.yml
+  - path: docker-compose.observability.yml
+
+x-observability-environment: &observability-environment
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4317}
+  OTEL_TRACING_ENABLED: ${OTEL_TRACING_ENABLED:-true}
+  METRICS_ENABLED: ${METRICS_ENABLED:-true}
 
 services:
+  email-api:
+    environment:
+      <<: *observability-environment
+      OTEL_SERVICE_NAME: email-api
+
+  email-sync:
+    environment:
+      <<: *observability-environment
+      OTEL_SERVICE_NAME: email-sync
+
+  context-service:
+    environment:
+      <<: *observability-environment
+      OTEL_SERVICE_NAME: context-service
+
+  connection-service:
+    environment:
+      <<: *observability-environment
+      OTEL_SERVICE_NAME: connection-service
+
+  teams-api:
+    environment:
+      <<: *observability-environment
+      OTEL_SERVICE_NAME: teams-api
+
+  teams-sync:
+    environment:
+      <<: *observability-environment
+      OTEL_SERVICE_NAME: teams-sync
+
+  github-service:
+    environment:
+      <<: *observability-environment
+      OTEL_SERVICE_NAME: github-service
+
   agent-orchestrator:
     environment:
+      <<: *observability-environment
+      OTEL_SERVICE_NAME: agent-orchestrator
       DATABASE_URL: ${ORCHESTRATOR_POSTGRES_USER:-postgres}:${ORCHESTRATOR_POSTGRES_PASSWORD:-postgres}@orchestrator-db:5432/${ORCHESTRATOR_POSTGRES_DB:-orchestrator_db}
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
       CRON_SECRET: ${CRON_SECRET:-dev-cron-secret}
@@ -25,6 +68,9 @@ services:
 
   api-gateway:
     environment:
+      <<: *observability-environment
+      OTEL_SERVICE_NAME: api-gateway
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-http://prometheus:9090}
       EMAIL_SERVICE_URL: http://email-api:8000
       CONNECTION_SERVICE_URL: http://connection-service:8004
       TEAMS_SERVICE_URL: http://teams-api:8005

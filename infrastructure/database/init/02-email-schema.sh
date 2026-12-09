@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS email_connections (
     provider_account_id TEXT,
     backfill_completed_at TIMESTAMPTZ,
     backfill_error TEXT,
+    backfill_max_messages INTEGER,
+    backfill_imported_count INTEGER NOT NULL DEFAULT 0,
+    backfill_target_count INTEGER,
     PRIMARY KEY (user_id, mailbox_email)
 );
 
@@ -28,6 +31,7 @@ CREATE TABLE IF NOT EXISTS email_summaries (
     received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     read BOOLEAN NOT NULL DEFAULT false,
     deleted_at TIMESTAMPTZ,
+    agent_category TEXT,
     PRIMARY KEY (user_id, email_id)
 );
 

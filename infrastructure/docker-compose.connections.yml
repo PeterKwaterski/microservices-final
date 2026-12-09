@@ -13,8 +13,10 @@ services:
 
   connection-service:
     build:
-      context: ../services/connection_service
+      context: ..
+      dockerfile: services/connection_service/Dockerfile
     environment:
+      USER_ACTION_SECRET_SHA256: ${USER_ACTION_SECRET_SHA256:-feecaad1049e696ff848443a02ba0baad1416bd23409d38ab1372eca543d9e47}
       DATABASE_URL: ${CONNECTIONS_POSTGRES_USER:-postgres}:${CONNECTIONS_POSTGRES_PASSWORD:-postgres}@connections-db:5432/${CONNECTIONS_POSTGRES_DB:-connections_db}
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092

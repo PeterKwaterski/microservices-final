@@ -13,8 +13,10 @@ services:
 
   github-service:
     build:
-      context: ../services/github_service
+      context: ..
+      dockerfile: services/github_service/Dockerfile
     environment:
+      USER_ACTION_SECRET_SHA256: ${USER_ACTION_SECRET_SHA256:-feecaad1049e696ff848443a02ba0baad1416bd23409d38ab1372eca543d9e47}
       DATABASE_URL: ${GITHUB_POSTGRES_USER:-postgres}:${GITHUB_POSTGRES_PASSWORD:-postgres}@github-db:5432/${GITHUB_POSTGRES_DB:-github_db}
       CONNECTION_SERVICE_URL: http://connection-service:8004
       INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET:-dev-internal-secret}

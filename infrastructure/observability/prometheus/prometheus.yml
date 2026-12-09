@@ -1,0 +1,67 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: api-gateway
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['api-gateway:8000']
+        labels:
+          service: api-gateway
+
+  - job_name: email-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['email-api:8000']
+        labels:
+          service: email-api
+
+  - job_name: email-sync
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['email-sync:8001']
+        labels:
+          service: email-sync
+
+  - job_name: agent-orchestrator
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['agent-orchestrator:8002']
+        labels:
+          service: agent-orchestrator
+
+  - job_name: context-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['context-service:8003']
+        labels:
+          service: context-service
+
+  - job_name: connection-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['connection-service:8004']
+        labels:
+          service: connection-service
+
+  - job_name: teams-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['teams-api:8005']
+        labels:
+          service: teams-api
+
+  - job_name: teams-sync
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['teams-sync:8006']
+        labels:
+          service: teams-sync
+
+  - job_name: github-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['github-service:8007']
+        labels:
+          service: github-service
