@@ -14,6 +14,7 @@ class EmailSummary(BaseModel):
     received_at: datetime
     read: bool
     connection_mailbox_email: Optional[str] = None
+    agent_category: Optional[str] = None  # junk | needs_attention | draft_ready; None = not classified
 
 class EmailDetail(BaseModel):
     summary: EmailSummary
@@ -84,4 +85,15 @@ class UserContext(BaseModel):
     user_id: str
     email: str
     access_token: str
-    scopes: Optional[str]
+    scopes: Optional[str] = None
+    permissions: list[str] = []
+
+
+class DeleteMessageResponse(BaseModel):
+    email_id: UUID
+    status: Literal['deleted']
+
+
+class EmptyFolderResponse(BaseModel):
+    deleted: int
+    failed: int

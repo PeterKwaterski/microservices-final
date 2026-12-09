@@ -11,7 +11,3 @@ class ProviderAuthError(ProviderError):
 class ProviderRateLimitError(ProviderError):
     def __init__(self, message: str) -> None:
         super().__init__(message, retryable=True)
-
-
-class ProviderNotFoundError(ProviderError):
-    pass

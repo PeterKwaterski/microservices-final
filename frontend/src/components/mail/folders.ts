@@ -12,9 +12,9 @@ export const FOLDERS: FolderEntry[] = [
     id: "needs_attention",
     label: "Needs attention",
     folderSemantic: "needs_attention",
-    hint: "Still in your inbox (not in Review or Junk)",
+    hint: "Flagged by the assistant for you to handle",
   },
-  { id: "review", label: "Review", folderSemantic: "review", hint: "AI draft ready" },
+  { id: "review", label: "Review", folderSemantic: "review", hint: "Replies the assistant has drafted" },
   { id: "junk", label: "Junk", folderSemantic: "junk" },
   { id: "sent", label: "Sent", folderSemantic: "sent" },
 ];

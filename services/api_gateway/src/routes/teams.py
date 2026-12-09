@@ -1,19 +1,17 @@
-import httpx2
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException
 
-from config import TIMEOUT
+from config import TEAMS_SERVICE_URL, TIMEOUT
 from middleware.authentication import get_current_user
 from schemas.emails import UserContext
 from services.email_gateway import outbound_headers
-
-TEAMS_SERVICE_URL = __import__('os').getenv('TEAMS_SERVICE_URL', 'http://localhost:8005')
+from clients.http_pool import pooled_client
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 async def proxy_teams(user: UserContext, method: str, path: str, **kwargs):
     headers = outbound_headers(user)
-    async with httpx2.AsyncClient(base_url=TEAMS_SERVICE_URL, timeout=float(TIMEOUT or 30)) as client:
+    async with pooled_client(base_url=TEAMS_SERVICE_URL, timeout=float(TIMEOUT or 30)) as client:
         r = await client.request(method, path, headers=headers, **kwargs)
         if r.status_code >= 400:
             raise HTTPException(status_code=r.status_code, detail=r.text)

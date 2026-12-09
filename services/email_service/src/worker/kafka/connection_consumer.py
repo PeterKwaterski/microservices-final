@@ -3,12 +3,14 @@ import json
 import logging
 
 from aiokafka import AIOKafkaConsumer
+from observability import kafka_metrics_for_service, process_kafka_message
 
 from config import KAFKA_BOOTSTRAP_SERVERS, KAFKA_CONSUMER_GROUP, KAFKA_TOPIC_CONNECTION_CHANGED
 from db.session import init_db
 from worker.jobs.connection_handler import handle_connection_changed
 
 logger = logging.getLogger(__name__)
+_metrics = kafka_metrics_for_service('email-sync')
 
 
 async def run_connection_consumer(stop_event: asyncio.Event) -> None:
@@ -35,10 +37,12 @@ async def run_connection_consumer(stop_event: asyncio.Event) -> None:
             for _tp, messages in records.items():
                 for message in messages:
                     payload = json.loads(message.value.decode('utf-8'))
-                    try:
-                        await handle_connection_changed(payload)
+                    topic = message.topic or KAFKA_TOPIC_CONNECTION_CHANGED
+
+                    async def _handle(pl: dict = payload) -> None:
+                        await handle_connection_changed(pl)
                         await consumer.commit()
-                    except Exception:
-                        logger.exception('connection.changed handler failed payload=%s', payload)
+
+                    await process_kafka_message(_metrics, topic=topic, handler=_handle)
     finally:
         await consumer.stop()

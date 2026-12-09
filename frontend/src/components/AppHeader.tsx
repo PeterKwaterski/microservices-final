@@ -1,5 +1,6 @@
 import { useAuth0 } from "@auth0/auth0-react";
 import { Link, useLocation } from "react-router-dom";
+import { useIsAdmin } from "../hooks/useAdminStatistics";
 
 const links = [
   { to: "/briefing", label: "Briefing" },
@@ -13,12 +14,16 @@ const links = [
 export function AppHeader() {
   const { user, logout } = useAuth0();
   const location = useLocation();
+  const isAdmin = useIsAdmin();
+  const navLinks = isAdmin ? [...links, { to: "/admin", label: "Admin" }] : links;
 
   return (
     <header className="flex items-center gap-4 h-12 px-4 border-b border-border bg-surface-canvas shrink-0">
-      <span className="text-sm font-semibold tracking-wide text-white">Assistant</span>
+      <Link to="/briefing" className="text-sm font-semibold tracking-wide text-white hover:text-white/90">
+        Assistant
+      </Link>
       <nav className="flex items-center gap-3">
-        {links.map(link => (
+        {navLinks.map(link => (
           <Link
             key={link.to}
             to={link.to}

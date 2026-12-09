@@ -1,12 +1,12 @@
 import logging
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from config import WEBHOOK_PUBLIC_BASE_URL
 from db.session import async_session_factory
 from providers.registry import get_mail_provider
 from repositories.connections_repo import get_connection
-from repositories.sync_state_repo import upsert_sync_state
+from repositories.sync_state_repo import list_expiring_subscriptions, upsert_sync_state
 from worker.jobs.common import make_token_update_callback
 
 logger = logging.getLogger(__name__)
@@ -70,10 +70,6 @@ async def register_live_sync_for_mailbox(user_id: str, mailbox_email: str) -> No
 
 
 async def renew_expiring_subscriptions() -> None:
-    from datetime import timedelta
-
-    from repositories.sync_state_repo import list_expiring_subscriptions
-
     async with async_session_factory() as session:
         rows = await list_expiring_subscriptions(session, within=timedelta(hours=24))
         for sync_state in rows:

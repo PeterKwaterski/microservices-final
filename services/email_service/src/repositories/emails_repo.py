@@ -37,7 +37,6 @@ def apply_list_filters(
     folder_semantic: str | None = None,
 ) -> Select[tuple]:
     from services.folder_semantic import (
-        FolderSemantic,
         resolve_semantic_folder_names,
         semantic_excluded_folder_names,
     )
@@ -75,11 +74,13 @@ def apply_list_filters(
                     not_(EmailBody.folder.in_(excluded)),
                 )
             )
+        if semantic == 'needs_attention':
+            stmt = stmt.where(EmailSummary.agent_category == 'needs_attention')
     elif folder is not None:
         stmt = stmt.where(EmailBody.folder == folder)
 
     if query:
-        pattern = f"%{query}%"
+        pattern = f'%{query}%'
         stmt = stmt.where(
             or_(
                 EmailSummary.subject.ilike(pattern),
@@ -377,7 +378,7 @@ async def get_emails(
     total = int(total_result.scalar_one())
 
     thread_id_expr = thread_id_expression()
-    list_stmt = select(EmailSummary, thread_id_expr.label("thread_id")).select_from(
+    list_stmt = select(EmailSummary, thread_id_expr.label('thread_id')).select_from(
         EmailSummary
     )
     list_stmt = apply_list_filters(
@@ -407,7 +408,7 @@ async def get_email(
     email_id: UUID,
 ) -> EmailDetailRow | None:
     thread_id_expr = thread_id_expression()
-    summary_stmt = select(EmailSummary, thread_id_expr.label("thread_id")).where(
+    summary_stmt = select(EmailSummary, thread_id_expr.label('thread_id')).where(
         EmailSummary.user_id == user_id,
         EmailSummary.email_id == email_id,
         EmailSummary.deleted_at.is_(None),
@@ -440,7 +441,7 @@ async def load_detail_rows(
 
     thread_id_expr = thread_id_expression()
     summaries_stmt = (
-        select(EmailSummary, thread_id_expr.label("resolved_thread_id"))
+        select(EmailSummary, thread_id_expr.label('resolved_thread_id'))
         .where(
             EmailSummary.user_id == user_id,
             EmailSummary.email_id.in_(email_ids),

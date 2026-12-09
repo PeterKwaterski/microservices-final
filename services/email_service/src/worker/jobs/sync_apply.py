@@ -3,7 +3,7 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from providers.base import MailProvider
-from providers.types import MailboxCatchUpResult, WebhookProcessResult
+from providers.types import TRASH_FOLDER, MailboxCatchUpResult, WebhookProcessResult
 from repositories.connections_repo import ConnectionRow
 from services.ingest_pipeline import apply_deleted_message, apply_ingested_message
 from services.ingest_types import IngestSource
@@ -51,6 +51,16 @@ async def apply_sync_message_ids(
                 connection.user_id,
                 mailbox_email,
                 message_id,
+            )
+            continue
+        if ingested.folder == TRASH_FOLDER:
+            await apply_deleted_message(
+                session,
+                user_id=connection.user_id,
+                mailbox_email=mailbox_email,
+                provider=connection.provider,
+                provider_message_id=ingested.provider_message_id,
+                source=source,
             )
             continue
         await apply_ingested_message(

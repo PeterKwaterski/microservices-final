@@ -30,7 +30,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (error) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-surface-canvas px-6">
-        <p className="text-red-400">Auth error: {error.message}</p>
+        <p className="text-red-400">Sign-in failed: {error.message}</p>
       </div>
     );
   }
@@ -39,8 +39,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-surface-canvas px-6 gap-8">
         <div className="text-center space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight text-white">Mail</h1>
-          <p className="text-muted max-w-sm">Sign in to read mail and connect your inbox.</p>
+          <h1 className="text-3xl font-semibold text-white">Assistant</h1>
+          <p className="text-muted max-w-sm">Mail, Teams and GitHub in one place.</p>
         </div>
         <button type="button" className="btn-primary" onClick={() => loginWithRedirect()}>
           Sign in

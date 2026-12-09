@@ -39,8 +39,3 @@ def get_secrets_cipher() -> SecretsCipher:
     if _cipher_instance is None:
         _cipher_instance = FernetSecretsCipher(cipher_key_from_env())
     return _cipher_instance
-
-
-def reset_secrets_cipher_for_tests(cipher: SecretsCipher | None) -> None:
-    global _cipher_instance
-    _cipher_instance = cipher

@@ -1,10 +1,10 @@
-import httpx2
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, status
 
 from config import AGENT_ORCHESTRATOR_URL, CRON_SECRET
 from middleware.authentication import get_current_user
 from schemas.emails import UserContext
 from services.orchestrator_gateway import proxy_empty, proxy_json
+from clients.http_pool import pooled_client
 
 router = APIRouter()
 protected = APIRouter(dependencies=[Depends(get_current_user)])
@@ -140,7 +140,7 @@ async def cron_workflows(
         token = authorization[7:].strip()
     if not CRON_SECRET or token != CRON_SECRET:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Invalid cron secret')
-    async with httpx2.AsyncClient(
+    async with pooled_client(
         base_url=AGENT_ORCHESTRATOR_URL,
         timeout=30.0,
     ) as client:

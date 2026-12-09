@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal, cast
 from uuid import UUID
 
@@ -35,7 +35,15 @@ async def move_message_by_category(
     email_id: UUID,
     category: AgentMoveCategory,
 ) -> MoveMessageResponse:
+    row = await get_email(session, caller.user_id, email_id)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Email not found')
+
+    summary = row.summary
     if category == 'needs_attention':
+        # Stays in the inbox; record the decision so the UI can show it.
+        summary.agent_category = category
+        await session.flush()
         return MoveMessageResponse(
             email_id=email_id,
             category=category,
@@ -43,11 +51,6 @@ async def move_message_by_category(
             folder=None,
         )
 
-    row = await get_email(session, caller.user_id, email_id)
-    if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Email not found')
-
-    summary = row.summary
     provider_message_id = summary.provider_message_id
     mailbox_email = summary.connection_mailbox_email
     if not provider_message_id or not mailbox_email:
@@ -106,8 +109,6 @@ async def move_message_by_category(
         move_result.folder,
     )
     if folder_update is not None and folder_update.updated:
-        from datetime import UTC, datetime
-
         occurred_at = datetime.now(UTC)
         await enqueue_outbox_event(
             session,
@@ -124,6 +125,7 @@ async def move_message_by_category(
             ),
         )
 
+    summary.agent_category = category
     await session.commit()
     return MoveMessageResponse(
         email_id=email_id,

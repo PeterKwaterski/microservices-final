@@ -3,7 +3,6 @@ import json
 import logging
 
 from aiokafka import AIOKafkaProducer
-from sqlalchemy import text
 
 from config import KAFKA_BOOTSTRAP_SERVERS, KAFKA_TOPIC_MESSAGE_INGESTED, OUTBOX_POLL_INTERVAL_SECONDS
 from db.session import factory

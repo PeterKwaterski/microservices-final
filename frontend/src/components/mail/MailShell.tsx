@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { GatewayError } from "../../api/gatewayClient";
-import { useEmails } from "../../hooks/useEmails";
+import { useDeleteEmail, useEmails, useEmptyJunk } from "../../hooks/useEmails";
 import { FOLDERS } from "./folders";
 import { FolderNav } from "./FolderNav";
 import { MessageList } from "./MessageList";
@@ -43,6 +43,9 @@ export function MailShell() {
   }, [folderId]);
 
   const emails = useEmails(folderSemantic, mailbox || null, query || null, page);
+  const deleteEmail = useDeleteEmail();
+  const emptyJunk = useEmptyJunk();
+  const [notice, setNotice] = useState<string | null>(null);
 
   const listError =
     emails.error instanceof GatewayError
@@ -75,6 +78,54 @@ export function MailShell() {
     [setSearchParams],
   );
 
+  const deleteSelected = useCallback(async () => {
+    if (!selectedId || deleteEmail.isPending) return;
+    const items = emails.data?.items ?? [];
+    const index = items.findIndex(i => i.email_id === selectedId);
+    const next = items[index + 1] ?? items[index - 1] ?? null;
+    setNotice(null);
+    try {
+      await deleteEmail.mutateAsync(selectedId);
+      setSearchParams(prev => {
+        const params = new URLSearchParams(prev);
+        if (next) params.set("id", next.email_id);
+        else params.delete("id");
+        return params;
+      });
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Couldn't delete this message.");
+    }
+  }, [selectedId, deleteEmail, emails.data, setSearchParams]);
+
+  // Delete key deletes the open message, as in Outlook (but not while typing).
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Delete") return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+      void deleteSelected();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [deleteSelected]);
+
+  async function handleEmptyJunk() {
+    const total = emails.data?.total ?? 0;
+    if (!confirm(`Move ${total} message${total === 1 ? "" : "s"} in Junk to Trash?`)) return;
+    setNotice(null);
+    try {
+      const result = await emptyJunk.mutateAsync(mailbox || null);
+      setNotice(result.failed ? `${result.deleted} moved to Trash, ${result.failed} couldn't be moved.` : null);
+      setSearchParams(prev => {
+        const params = new URLSearchParams(prev);
+        params.delete("id");
+        return params;
+      });
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Couldn't empty Junk.");
+    }
+  }
+
   const setPage = useCallback(
     (p: number) => {
       setSearchParams(prev => {
@@ -87,7 +138,7 @@ export function MailShell() {
   );
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden">
+    <div className="flex flex-1 min-h-0 flex-col overflow-hidden">
       <TopBar
         search={searchInput}
         onSearchChange={setSearchInput}
@@ -116,9 +167,17 @@ export function MailShell() {
           pageSize={emails.data?.page_size ?? 25}
           onPageChange={setPage}
           isLoading={emails.isLoading}
-          error={listError}
+          error={notice ?? listError}
+          folderCategory={{ needs_attention: "needs_attention", review: "draft_ready", junk: "junk" }[folderId] ?? null}
+          onEmptyFolder={folderId === "junk" ? () => void handleEmptyJunk() : undefined}
+          emptyingFolder={emptyJunk.isPending}
         />
-        <ReadingPane emailId={selectedId} reviewContext={folderId === "review"} />
+        <ReadingPane
+          emailId={selectedId}
+          reviewContext={folderId === "review"}
+          onDelete={() => void deleteSelected()}
+          deleting={deleteEmail.isPending}
+        />
       </div>
     </div>
   );

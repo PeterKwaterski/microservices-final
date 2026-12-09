@@ -1,3 +1,4 @@
+import hmac
 from dataclasses import dataclass
 
 from fastapi import Header, HTTPException, status
@@ -24,7 +25,7 @@ async def require_service(
     x_service_id: str | None = Header(None, alias='X-Service-Id'),
     x_internal_secret: str | None = Header(None, alias='X-Internal-Secret'),
 ) -> str:
-    if not INTERNAL_SERVICE_SECRET or x_internal_secret != INTERNAL_SERVICE_SECRET:
+    if not INTERNAL_SERVICE_SECRET or not hmac.compare_digest(x_internal_secret or '', INTERNAL_SERVICE_SECRET):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Invalid service auth')
     if not x_service_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Missing service id')

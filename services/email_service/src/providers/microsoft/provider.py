@@ -6,6 +6,7 @@ from providers.base import TokenUpdate
 from providers.microsoft.client import GraphClient
 from providers.microsoft.mapper import graph_message_to_ingested
 from providers.types import (
+    TRASH_FOLDER,
     IngestedMessage,
     LiveSyncRegistration,
     MailboxCatchUpResult,
@@ -64,6 +65,40 @@ class MicrosoftMailProvider:
         client = await self.client_with_refresh(
             refresh_token, access_token, access_token_expires_at, on_token_update
         )
+        if max_messages is not None:
+            remaining = max_messages
+            next_url: str | None = None
+            folder_names_by_id: dict[str, str] | None = None
+            while remaining > 0:
+                page = await client.list_recent_messages(top=remaining, url=next_url)
+                batch = page.get('value', []) or []
+                if not batch:
+                    return
+                for item in batch:
+                    message_id = item.get('id')
+                    if not message_id:
+                        continue
+                    detail = await client.get_message(message_id)
+                    folder_name = 'Inbox'
+                    parent_id = detail.get('parentFolderId')
+                    if parent_id:
+                        if folder_names_by_id is None:
+                            folders = await client.list_mail_folders()
+                            folder_names_by_id = {
+                                f['id']: f.get('displayName', 'Inbox')
+                                for f in folders
+                                if f.get('id')
+                            }
+                        folder_name = folder_names_by_id.get(parent_id, 'Inbox')
+                    yield graph_message_to_ingested(detail, folder=folder_name)
+                    remaining -= 1
+                    if remaining <= 0:
+                        return
+                next_url = page.get('@odata.nextLink')
+                if not next_url:
+                    return
+            return
+
         count = 0
         seen_message_ids: set[str] = set()
         folders = await client.list_mail_folders()
@@ -72,7 +107,7 @@ class MicrosoftMailProvider:
             folder_name = folder.get('displayName')
             if not folder_id:
                 continue
-            next_url: str | None = None
+            next_url = None
             while True:
                 page = await client.list_messages_page(folder_id, next_url)
                 for item in page.get('value', []) or []:
@@ -83,8 +118,6 @@ class MicrosoftMailProvider:
                     detail = await client.get_message(message_id)
                     yield graph_message_to_ingested(detail, folder=folder_name)
                     count += 1
-                    if max_messages is not None and count >= max_messages:
-                        return
                 next_url = page.get('@odata.nextLink')
                 if not next_url:
                     break
@@ -153,6 +186,21 @@ class MicrosoftMailProvider:
         folder_id = await client.ensure_mail_folder(target_folder_name)
         await client.move_message_to_folder(provider_message_id, folder_id)
         return MoveMessageResult(folder=target_folder_name)
+
+    async def trash_message(
+        self,
+        *,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        provider_message_id: str,
+    ) -> None:
+        client = await self.client_with_refresh(
+            refresh_token, access_token, access_token_expires_at, on_token_update
+        )
+        # "deleteditems" is Graph's well-known name for the Deleted Items folder.
+        await client.move_message_to_folder(provider_message_id, 'deleteditems')
 
     async def register_live_sync(
         self,
@@ -251,6 +299,9 @@ class MicrosoftMailProvider:
             refresh_token, access_token, access_token_expires_at, on_token_update
         )
         detail = await client.get_message(message_id)
+        if folder is None and detail.get('parentFolderId'):
+            if detail['parentFolderId'] == await client.deleted_items_folder_id():
+                folder = TRASH_FOLDER
         return graph_message_to_ingested(detail, folder=folder or 'INBOX')
 
     async def sync_gmail_history(

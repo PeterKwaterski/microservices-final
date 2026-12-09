@@ -28,5 +28,3 @@ PROMPT_BLOCK_MAX_CHARS = int(os.getenv('PROMPT_BLOCK_MAX_CHARS', '2000'))
 HOST = os.getenv('HOST', '0.0.0.0')
 _port = os.getenv('PORT', '8003')
 PORT = int(_port)
-
-TIMEOUT = os.getenv('TIMEOUT', '30')

@@ -25,6 +25,9 @@ class ConnectionSummary(BaseModel):
     provider_account_id: str | None = None
     backfill_completed_at: datetime | None = None
     backfill_error: str | None = None
+    backfill_max_messages: int | None = None
+    backfill_imported_count: int = 0
+    backfill_target_count: int | None = None
 
 
 class RegisterConnectionResponse(ConnectionSummary):

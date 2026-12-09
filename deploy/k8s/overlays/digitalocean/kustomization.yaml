@@ -1,0 +1,87 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# DigitalOcean Kubernetes (DOKS) overlay.
+#   - images  -> ghcr.io/OWNER/<service>:TAG  (scripts/k8s/deploy.sh rewrites OWNER/TAG
+#                at apply time; or edit newName/newTag below and `kubectl apply -k` directly)
+#   - storage -> do-block-storage
+#   - APP_HOST from app-host.env (gitignored; deploy.sh writes it) is substituted into
+#     the Ingress hosts and every public URL in app-config.
+namespace: workplace-assistant
+
+resources:
+  - ../../base
+  - serviceaccount-default.yaml
+
+images:
+  - name: workplace-assistant/api-gateway
+    newName: ghcr.io/OWNER/api-gateway
+    newTag: TAG
+  - name: workplace-assistant/email-service
+    newName: ghcr.io/OWNER/email-service
+    newTag: TAG
+  - name: workplace-assistant/agent-orchestrator
+    newName: ghcr.io/OWNER/agent-orchestrator
+    newTag: TAG
+  - name: workplace-assistant/context-service
+    newName: ghcr.io/OWNER/context-service
+    newTag: TAG
+  - name: workplace-assistant/connection-service
+    newName: ghcr.io/OWNER/connection-service
+    newTag: TAG
+  - name: workplace-assistant/teams-service
+    newName: ghcr.io/OWNER/teams-service
+    newTag: TAG
+  - name: workplace-assistant/github-service
+    newName: ghcr.io/OWNER/github-service
+    newTag: TAG
+  - name: workplace-assistant/frontend
+    newName: ghcr.io/OWNER/frontend
+    newTag: TAG
+
+configMapGenerator:
+  # Deployment-specific, non-secret values (Auth0 tenant, etc.) merged over base defaults.
+  - name: app-config
+    behavior: merge
+    envs:
+      - app-config.env
+  # Public host. Not mounted by any pod; only used as the source for `replacements`.
+  - name: app-host
+    envs:
+      - app-host.env
+    options:
+      disableNameSuffixHash: true
+
+patches:
+  # DigitalOcean block storage for every StatefulSet volumeClaimTemplate.
+  - target:
+      kind: StatefulSet
+    patch: |-
+      - op: add
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: do-block-storage
+
+replacements:
+  - source:
+      kind: ConfigMap
+      name: app-host
+      fieldPath: data.APP_HOST
+    targets:
+      - select:
+          kind: Ingress
+        fieldPaths:
+          - spec.rules.0.host
+          - spec.tls.0.hosts.0
+      # "https://app.example.com[/api]" split on "/" -> index 2 is the host.
+      - select:
+          kind: ConfigMap
+          name: app-config
+        fieldPaths:
+          - data.FRONTEND_URL
+          - data.FRONTEND_ORIGIN
+          - data.OAUTH_REDIRECT_BASE_URL
+          - data.WEBHOOK_PUBLIC_BASE_URL
+          - data.TEAMS_WEBHOOK_PUBLIC_BASE_URL
+        options:
+          delimiter: /
+          index: 2

@@ -1,4 +1,3 @@
-from datetime import datetime
 from uuid import UUID
 
 import pytest
@@ -12,7 +11,7 @@ from schemas.emails import (
     GenerateDraftRequest,
     ThreadResponse,
 )
-from tests.constants import SAMPLE_EMAIL_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID
+from tests.constants import SAMPLE_EMAIL_ID, SAMPLE_THREAD_ID
 
 
 pytestmark = pytest.mark.unit

@@ -8,6 +8,8 @@ export type EmailSummary = {
   received_at: string;
   read: boolean;
   connection_mailbox_email?: string | null;
+  /** What the agent decided; null/undefined = not classified yet. */
+  agent_category?: "junk" | "needs_attention" | "draft_ready" | null;
 };
 
 export type EmailDetail = {

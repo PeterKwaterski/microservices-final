@@ -14,6 +14,7 @@ class EmailSummary(BaseModel):
     received_at: datetime
     read: bool
     connection_mailbox_email: Optional[str] = None
+    agent_category: Optional[str] = None  # junk | needs_attention | draft_ready; None = not classified
 
 class EmailDetail(BaseModel):
     summary: EmailSummary
@@ -39,6 +40,16 @@ AgentMoveCategory = Literal['junk', 'needs_attention', 'draft_ready']
 
 class MoveMessageRequest(BaseModel):
     category: AgentMoveCategory
+
+
+class DeleteMessageResponse(BaseModel):
+    email_id: UUID
+    status: Literal['deleted']
+
+
+class EmptyFolderResponse(BaseModel):
+    deleted: int
+    failed: int
 
 
 class MoveMessageResponse(BaseModel):
@@ -98,9 +109,3 @@ class DraftDetailResponse(BaseModel):
     thread_id: UUID
     send_status: Literal['idle', 'queued', 'sent', 'failed']
     content: GeneratedDraftContent
-
-class UserContext(BaseModel):
-    user_id: str
-    email: str
-    access_token: str
-    scopes: Optional[str]

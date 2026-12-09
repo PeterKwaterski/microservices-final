@@ -2,6 +2,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 
+# Canonical folder for messages in the provider's Trash / Deleted Items. Sync treats
+# messages in this folder as deleted so a trashed message never reappears in the inbox.
+TRASH_FOLDER = 'Trash'
+
+
 @dataclass(frozen=True)
 class ProviderCapabilities:
     supports_full_text_search: bool = True

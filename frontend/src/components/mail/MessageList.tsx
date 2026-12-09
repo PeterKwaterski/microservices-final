@@ -1,5 +1,6 @@
 import type { EmailSummary } from "../../types/email";
-import { displayFrom, formatMessageTime } from "../../lib/format";
+import { decodeEntities, displayFrom, formatMessageTime } from "../../lib/format";
+import { CATEGORY_LABELS, label } from "../../lib/labels";
 
 type MessageListProps = {
   items: EmailSummary[];
@@ -10,6 +11,11 @@ type MessageListProps = {
   pageSize: number;
   onPageChange: (page: number) => void;
   isLoading: boolean;
+  /** Category the current folder already implies (e.g. "junk" in Junk); its badge is redundant there. */
+  folderCategory?: string | null;
+  /** Shown in the Junk folder: moves everything in it to Trash. */
+  onEmptyFolder?: () => void;
+  emptyingFolder?: boolean;
   error: string | null;
 };
 
@@ -23,6 +29,9 @@ export function MessageList({
   onPageChange,
   isLoading,
   error,
+  folderCategory,
+  onEmptyFolder,
+  emptyingFolder = false,
 }: MessageListProps) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -30,7 +39,17 @@ export function MessageList({
     <section className="flex flex-col h-full border-r border-border bg-surface-panel w-[380px] shrink-0">
       <div className="flex items-center justify-between px-3 h-10 border-b border-border text-xs text-muted">
         <span>{total} message{total === 1 ? "" : "s"}</span>
-        <div className="flex gap-1">
+        <div className="flex gap-1 items-center">
+          {onEmptyFolder && total > 0 && (
+            <button
+              type="button"
+              className="btn-ghost py-0.5 px-2 mr-2 disabled:opacity-40"
+              disabled={emptyingFolder}
+              onClick={onEmptyFolder}
+            >
+              {emptyingFolder ? "Emptying…" : "Empty junk"}
+            </button>
+          )}
           <button
             type="button"
             className="btn-ghost py-0.5 px-2 disabled:opacity-40"
@@ -76,14 +95,28 @@ export function MessageList({
                 <span className="text-[11px] text-muted shrink-0">{formatMessageTime(item.received_at)}</span>
               </div>
               <p className={`text-sm truncate ${item.read ? "text-white/70" : "text-white"}`}>{item.subject || "(No subject)"}</p>
-              <p className="text-xs text-muted truncate mt-0.5">{item.snippet}</p>
-              {item.connection_mailbox_email && (
-                <p className="text-[10px] text-muted/80 truncate mt-0.5">{item.connection_mailbox_email}</p>
-              )}
+              <p className="text-xs text-muted truncate mt-0.5">{decodeEntities(item.snippet)}</p>
+              <div className="flex items-center gap-2 mt-0.5 min-w-0">
+                {item.agent_category && item.agent_category !== folderCategory && (
+                  <CategoryBadge category={item.agent_category} />
+                )}
+                {item.connection_mailbox_email && (
+                  <p className="text-[10px] text-muted/80 truncate">{item.connection_mailbox_email}</p>
+                )}
+              </div>
             </button>
           );
         })}
       </div>
     </section>
+  );
+}
+
+/** The assistant's decision for a message (only shown when the folder doesn't already say it). */
+function CategoryBadge({ category }: { category: NonNullable<EmailSummary["agent_category"]> }) {
+  return (
+    <span className="text-[10px] shrink-0 rounded px-1.5 py-px border border-white/30 text-white/85">
+      {label(CATEGORY_LABELS, category)}
+    </span>
   );
 }

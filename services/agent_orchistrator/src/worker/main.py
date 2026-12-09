@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI
+from observability import bootstrap_observability
 
 from config import RETRY_POLL_INTERVAL_SECONDS, WORKER_HOST, WORKER_PORT
 from db.session import close_db, init_db
@@ -18,6 +19,7 @@ from worker.kafka.teams_ingested_consumer import run_teams_ingested_consumer
 from worker.kafka.github_issue_consumer import run_github_issue_consumer
 from worker.kafka.producer import close_producer
 from worker.jobs.retry_failures import run_failure_retry_sweep
+from routes.user_data import router as user_data_router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -65,7 +67,9 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(lifespan=lifespan)
+    bootstrap_observability(app, default_service_name='agent-orchestrator')
     app.include_router(drafts_router)
+    app.include_router(user_data_router)
     app.include_router(workflows_router)
     app.include_router(integrations_router)
     app.include_router(briefing_router)

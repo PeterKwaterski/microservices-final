@@ -4,6 +4,9 @@ import logging
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
+from sqlalchemy import select
+
+from db.models import MailboxSyncState
 from db.session import async_session_factory
 from providers.google.provider import GoogleMailProvider
 from providers.registry import get_mail_provider
@@ -84,10 +87,6 @@ async def ingest_google_pubsub(payload: dict) -> None:
         return
 
     async with async_session_factory() as session:
-        from sqlalchemy import select
-
-        from db.models import MailboxSyncState
-
         stmt = select(MailboxSyncState).where(
             MailboxSyncState.mailbox_email == mailbox_email,
         )

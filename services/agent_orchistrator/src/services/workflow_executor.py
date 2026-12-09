@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import re
 from typing import Any
@@ -43,8 +44,6 @@ def _resolve_value(ctx: ExecutionContext, value: Any) -> Any:
             if resolved is None:
                 return ''
             if isinstance(resolved, (dict, list)):
-                import json
-
                 return json.dumps(resolved)
             return str(resolved)
 
@@ -67,12 +66,15 @@ def _eval_when(ctx: ExecutionContext, expression: str) -> bool:
     for op in ('!=', '=='):
         if op in expr:
             left, right = expr.split(op, 1)
-            left_val = str(_resolve_path(ctx, left.strip()) or left.strip())
-            right_val = right.strip().strip('"').strip("'")
+            left_val = str(_resolve_path(ctx, left.strip()) or left.strip()).lower()
+            right_val = right.strip().strip('"').strip("'").lower()
             if op == '!=':
                 return left_val != right_val
             return left_val == right_val
-    return bool(_resolve_path(ctx, expr))
+    value = _resolve_path(ctx, expr)
+    if isinstance(value, str):
+        return value.strip().lower() not in ('', 'false', 'no', '0', 'none')
+    return bool(value)
 
 
 async def execute_workflow(workflow: Workflow, ctx: ExecutionContext) -> None:

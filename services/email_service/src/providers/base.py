@@ -64,6 +64,18 @@ class MailProvider(Protocol):
     ) -> MoveMessageResult:
         pass
 
+    async def trash_message(
+        self,
+        *,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        provider_message_id: str,
+    ) -> None:
+        """Move a message to the provider's Trash / Deleted Items (recoverable, like Outlook)."""
+        raise NotImplementedError
+
     def capabilities(self) -> ProviderCapabilities:
         pass
 

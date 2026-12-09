@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from clients import context_client
 from middleware.internal_auth import CallerContext
 from schemas.context import ContextQueryResponse, FactSource, FactsProposedEvent, ProposedFact
+from services.fact_filter import filter_proposed_facts
 from schemas.emails import EmailDetail, ThreadResponse
 from worker.kafka.producer import get_producer, publish_event
 
@@ -35,17 +36,6 @@ def build_query_text_from_thread(thread: ThreadResponse) -> str:
     return '\n---\n'.join(parts)
 
 
-async def fetch_context_for_email(caller: CallerContext, email: EmailDetail) -> ContextQueryResponse:
-    try:
-        return await context_client.query_context(
-            caller,
-            build_query_text_from_email(email),
-        )
-    except context_client.ContextClientError as e:
-        logger.warning('context query failed: %s', e.message)
-        return ContextQueryResponse()
-
-
 async def fetch_context_for_thread(caller: CallerContext, thread: ThreadResponse) -> ContextQueryResponse:
     try:
         return await context_client.query_context(
@@ -65,6 +55,7 @@ async def publish_proposed_facts(
     facts: list[ProposedFact],
     mailbox_email: str | None = None,
 ) -> None:
+    facts = filter_proposed_facts(facts)
     if not facts:
         return
     event = FactsProposedEvent(

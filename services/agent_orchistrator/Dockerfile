@@ -1,6 +1,6 @@
 FROM python:3.14-slim
 
-WORKDIR /app
+WORKDIR /app/services/agent_orchistrator
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
@@ -8,13 +8,14 @@ RUN apt-get update \
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-COPY pyproject.toml uv.lock ./
+COPY packages/observability /app/packages/observability
+COPY services/agent_orchistrator/pyproject.toml services/agent_orchistrator/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-COPY src ./src
+COPY services/agent_orchistrator/src ./src
 
-ENV PYTHONPATH=/app/src
-ENV PATH="/app/.venv/bin:$PATH"
+ENV PYTHONPATH=/app/services/agent_orchistrator/src
+ENV PATH="/app/services/agent_orchistrator/.venv/bin:$PATH"
 
 EXPOSE 8002
 CMD ["python", "-m", "worker.main"]

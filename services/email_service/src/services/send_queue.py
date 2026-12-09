@@ -1,22 +1,16 @@
 from datetime import datetime
-from uuid import UUID, uuid4
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from db.models import Draft
+from db.models import Draft, EmailSummary
 from middleware.internal_auth import CallerContext
 from providers.registry import get_mail_provider
 from providers.types import SendMessageRequest
 from repositories.connections_repo import to_connection_row, update_connection_tokens
-from schemas.emails import DraftSendOverrides, SendDraftResponse
+from schemas.emails import DraftSendOverrides
 from services.connection_service import resolve_connection_for_send
 from services.ingest_pipeline import apply_ingested_message
-
-
-def overrides_from_dict(data: dict | None) -> DraftSendOverrides | None:
-    if not data:
-        return None
-    return DraftSendOverrides.model_validate(data)
 
 
 async def send_draft_via_provider(
@@ -52,10 +46,6 @@ async def send_draft_via_provider(
 
     reply_provider_id: str | None = None
     if draft.reply_id is not None:
-        from sqlalchemy import select
-
-        from db.models import EmailSummary
-
         stmt = select(EmailSummary.provider_message_id).where(
             EmailSummary.user_id == caller.user_id,
             EmailSummary.email_id == draft.reply_id,
@@ -122,18 +112,3 @@ async def send_draft_for_user(
 ) -> str:
     caller = CallerContext(user_id=user_id, email=None, authorization=None)
     return await send_draft_via_provider(caller, session, draft, overrides)
-
-
-async def queue_draft_send(
-    caller: CallerContext,
-    session: AsyncSession,
-    draft: Draft,
-    overrides: DraftSendOverrides | None = None,
-) -> SendDraftResponse:
-    provider_message_id = await send_draft_via_provider(caller, session, draft, overrides)
-    await session.commit()
-    try:
-        message_uuid = UUID(provider_message_id)
-    except ValueError:
-        message_uuid = uuid4()
-    return SendDraftResponse(draft_id=draft.draft_id, message_id=message_uuid, status='sent')

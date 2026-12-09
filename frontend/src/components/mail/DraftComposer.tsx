@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { DraftSendOverrides } from "../../types/email";
 import { useAccounts } from "../../hooks/useAccounts";
 import {
@@ -37,32 +37,38 @@ export function DraftComposer({
   const [banner, setBanner] = useState<string | null>(null);
   const [sendMailbox, setSendMailbox] = useState("");
 
-  const activeMailboxes = accounts.data?.items.map(a => a.mailbox_email) ?? [];
+  // Memoized so effects depending on it don't re-run (and wipe the draft) on every render.
+  const activeMailboxes = useMemo(
+    () => accounts.data?.items.map(a => a.mailbox_email) ?? [],
+    [accounts.data],
+  );
   const showMailboxPicker = activeMailboxes.length > 1;
 
+  // Reset composer state only when the selected thread changes.
   useEffect(() => {
     setDraftId(null);
     setAutoLoaded(false);
     setBanner(null);
     setPollStatus(false);
+    setTo("");
+    setCc("");
+    setSubject("");
+    setBody("");
+  }, [threadId]);
+
+  useEffect(() => {
     if (defaultMailbox) setSendMailbox(defaultMailbox);
     else if (activeMailboxes.length === 1) setSendMailbox(activeMailboxes[0] ?? "");
-    else setSendMailbox("");
+    else setSendMailbox(prev => (activeMailboxes.includes(prev) ? prev : ""));
   }, [threadId, defaultMailbox, activeMailboxes]);
 
   useEffect(() => {
-    if (!defaultMailbox && activeMailboxes.length === 1) {
-      setSendMailbox(activeMailboxes[0] ?? "");
-    }
-  }, [defaultMailbox, activeMailboxes]);
-
-  useEffect(() => {
-    if (!threadId || createDraft.isPending) return;
+    if (!threadId || !reviewContext || createDraft.isPending) return;
     if (threadDraft.data) {
       setDraftId(threadDraft.data.draft_id);
       setAutoLoaded(true);
     }
-  }, [threadId, threadDraft.data, createDraft.isPending]);
+  }, [threadId, threadDraft.data, reviewContext, createDraft.isPending]);
 
   useEffect(() => {
     if (!draftQuery.data) return;
@@ -92,8 +98,9 @@ export function DraftComposer({
     try {
       const result = await createDraft.mutateAsync(threadId);
       setDraftId(result.draft_id);
+      setAutoLoaded(false);
     } catch (e) {
-      setBanner(e instanceof Error ? e.message : "Failed to generate draft");
+      setBanner(e instanceof Error ? e.message : "Couldn't draft a reply");
     }
   }
 
@@ -115,9 +122,9 @@ export function DraftComposer({
     try {
       await sendDraft.mutateAsync({ draftId, overrides: buildOverrides() });
       setPollStatus(true);
-      setBanner("Send queued…");
+      setBanner("Sending…");
     } catch (e) {
-      setBanner(e instanceof Error ? e.message : "Failed to send");
+      setBanner(e instanceof Error ? e.message : "Couldn't send. Try again.");
     }
   }
 
@@ -127,7 +134,7 @@ export function DraftComposer({
   return (
     <section className="border-t border-border bg-[#1e1e1e] p-4 shrink-0">
       <div className="flex items-center justify-between mb-3">
-        <h4 className="text-sm font-semibold text-white">Reply assistant</h4>
+        <h4 className="text-sm font-semibold text-white">Reply</h4>
         <div className="flex gap-2">
           <button
             type="button"
@@ -135,7 +142,7 @@ export function DraftComposer({
             disabled={!threadId || generating}
             onClick={handleGenerate}
           >
-            {generating ? "Generating…" : "Generate reply"}
+            {generating ? "Drafting…" : draftId ? "Redraft" : "Draft reply"}
           </button>
           <button
             type="button"
@@ -148,9 +155,6 @@ export function DraftComposer({
         </div>
       </div>
       {banner && <p className="text-xs mb-2 text-white/70">{banner}</p>}
-      {autoLoaded && draftId && reviewContext && (
-        <p className="text-xs mb-2 text-emerald-400/90">AI draft ready — review and send.</p>
-      )}
       {draftId && (
         <div className="space-y-2 text-sm">
           {showMailboxPicker && (
@@ -195,9 +199,6 @@ export function DraftComposer({
             placeholder="Draft body"
           />
         </div>
-      )}
-      {!draftId && (
-        <p className="text-xs text-muted">Generate an AI draft for this conversation, edit it, then send.</p>
       )}
     </section>
   );

@@ -2,7 +2,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from credentials.cipher import SecretsCipher, get_secrets_cipher
 from db.models import ConnectionCapability, ProviderConnection
@@ -91,9 +91,11 @@ async def get_capabilities(session: AsyncSession, connection_id: uuid.UUID) -> l
 async def get_connection_by_account(
     session: AsyncSession, user_id: str, account_key: str
 ) -> ProviderConnection | None:
+    # Mail keys are lowercased emails, but GitHub keys are logins with their original case
+    # ("PeterKwaterski"), so match case-insensitively.
     stmt = select(ProviderConnection).where(
         ProviderConnection.user_id == user_id,
-        ProviderConnection.account_key == account_key,
+        func.lower(ProviderConnection.account_key) == account_key.strip().lower(),
     )
     result = await session.execute(stmt)
     return result.scalar_one_or_none()
@@ -129,21 +131,3 @@ def decrypt_tokens(row: ProviderConnection, cipher: SecretsCipher | None = None)
         ),
         access_token_expires_at=row.access_token_expires_at,
     )
-
-
-async def update_tokens(
-    session: AsyncSession,
-    row: ProviderConnection,
-    *,
-    access_token: str | None,
-    access_token_expires_at: datetime | None,
-    refresh_token: str | None = None,
-    cipher: SecretsCipher | None = None,
-) -> None:
-    cipher = cipher or get_secrets_cipher()
-    if refresh_token:
-        row.encrypted_refresh_token = cipher.encrypt(refresh_token)
-    if access_token:
-        row.encrypted_access_token = cipher.encrypt(access_token)
-    row.access_token_expires_at = access_token_expires_at
-    await session.flush()

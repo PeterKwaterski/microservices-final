@@ -3,7 +3,7 @@ import httpx2
 import pytest
 
 import config
-from tests.conftest import SAMPLE_DRAFT_ID, SAMPLE_EMAIL_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID
+from tests.conftest import SAMPLE_DRAFT_ID, SAMPLE_EMAIL_ID, SAMPLE_THREAD_ID
 
 
 pytestmark = pytest.mark.integration

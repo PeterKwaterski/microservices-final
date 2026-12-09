@@ -6,7 +6,7 @@ from fastapi import HTTPException, status
 from exceptions import UpstreamEmailError
 from uuid import UUID
 
-from schemas.emails import EmailDetail, EmailListResponse, SendDraftResponse, ThreadResponse
+from schemas.emails import EmailListResponse, SendDraftResponse, ThreadResponse
 from services import email_gateway
 from tests.conftest import SAMPLE_EMAIL_ID, SAMPLE_THREAD_ID
 

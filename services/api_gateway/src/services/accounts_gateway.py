@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from fastapi.responses import RedirectResponse
 
 from clients.connections_client import list_connections, register_connection, revoke_connection
+from clients.email_clinet import list_mail_connections
 from config import FRONTEND_URL
 from exceptions import UpstreamEmailError, code_status_map
 from oauth.provider_oauth import (
@@ -16,8 +17,8 @@ from oauth.provider_oauth import (
 )
 from schemas.accounts import (
     ConnectionListResponse,
+    ConnectionSummary,
     RegisterConnectionPayload,
-    RegisterConnectionResponse,
     RevokeConnectionResponse,
 )
 from schemas.emails import UserContext
@@ -52,13 +53,32 @@ def accounts_page_redirect(**params: str) -> str:
     return f'{path}?{query}' if query else path
 
 
-async def start_provider_authorize(user: UserContext, provider: Provider) -> RedirectResponse:
-    state = create_oauth_state(user.user_id, provider)
-    url = build_authorize_url(provider, state)
-    return RedirectResponse(url=url, status_code=302)
+def clamp_backfill_max_messages(value: int | None) -> int | None:
+    if value is None:
+        return None
+    return max(1, min(500, int(value)))
 
 
-def token_bundle_to_payload(provider: Provider, bundle: OAuthTokenBundle) -> RegisterConnectionPayload:
+async def start_provider_authorize(
+    user: UserContext,
+    provider: Provider,
+    *,
+    backfill_max_messages: int | None = None,
+) -> str:
+    state = create_oauth_state(
+        user.user_id,
+        provider,
+        backfill_max_messages=clamp_backfill_max_messages(backfill_max_messages),
+    )
+    return build_authorize_url(provider, state)
+
+
+def token_bundle_to_payload(
+    provider: Provider,
+    bundle: OAuthTokenBundle,
+    *,
+    backfill_max_messages: int | None = None,
+) -> RegisterConnectionPayload:
     if not bundle.mailbox_email:
         raise HTTPException(status_code=502, detail='Provider profile did not include account id')
     mailbox = bundle.mailbox_email if '@' in bundle.mailbox_email else None
@@ -70,6 +90,7 @@ def token_bundle_to_payload(provider: Provider, bundle: OAuthTokenBundle) -> Reg
         access_token=bundle.access_token,
         access_token_expires_at=bundle.access_token_expires_at,
         provider_account_id=bundle.provider_account_id,
+        backfill_max_messages=clamp_backfill_max_messages(backfill_max_messages),
     )
 
 
@@ -99,6 +120,12 @@ async def finish_provider_callback(
         )
 
     user_id = state_payload['user_id']
+    raw_backfill_max = state_payload.get('backfill_max_messages')
+    state_backfill_max = (
+        clamp_backfill_max_messages(int(raw_backfill_max))
+        if raw_backfill_max is not None
+        else None
+    )
     try:
         bundle = await exchange_code(provider, code)
     except HTTPException as e:
@@ -107,7 +134,11 @@ async def finish_provider_callback(
         )
     headers = outbound_headers_from_state(user_id, bundle.mailbox_email)
     try:
-        payload = token_bundle_to_payload(provider, bundle)
+        payload = token_bundle_to_payload(
+            provider,
+            bundle,
+            backfill_max_messages=state_backfill_max,
+        )
     except HTTPException as e:
         return RedirectResponse(
             accounts_page_redirect(error=str(e.detail)), status_code=302
@@ -138,6 +169,38 @@ async def disconnect_account(user: UserContext, mailbox_email: str) -> RevokeCon
 async def retrieve_connections(user: UserContext) -> ConnectionListResponse:
     headers = outbound_headers(user)
     try:
-        return await list_connections(headers)
+        broker = await list_connections(headers)
     except UpstreamEmailError as e:
         raise HTTPException(status_code=get_fastapi_status(e.status_code), detail=e.message) from e
+
+    try:
+        mail_rows = await list_mail_connections(headers)
+    except UpstreamEmailError:
+        return broker
+
+    mail_by_mailbox = {
+        str(row.mailbox_email).strip().lower(): row for row in mail_rows.items
+    }
+    merged: list[ConnectionSummary] = []
+    for item in broker.items:
+        mail_meta = mail_by_mailbox.get(str(item.mailbox_email).strip().lower())
+        merged.append(
+            item.model_copy(
+                update={
+                    'backfill_completed_at': mail_meta.backfill_completed_at
+                    if mail_meta
+                    else None,
+                    'backfill_error': mail_meta.backfill_error if mail_meta else None,
+                    'backfill_max_messages': mail_meta.backfill_max_messages
+                    if mail_meta
+                    else None,
+                    'backfill_imported_count': mail_meta.backfill_imported_count
+                    if mail_meta
+                    else 0,
+                    'backfill_target_count': mail_meta.backfill_target_count
+                    if mail_meta
+                    else None,
+                }
+            )
+        )
+    return ConnectionListResponse(items=merged)

@@ -1,4 +1,3 @@
-import json
 import logging
 from typing import Any
 from uuid import UUID
@@ -6,7 +5,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import GITHUB_MCP_SSE_URL, SLACK_MCP_SSE_URL
-from db.session import async_session_factory, _ensure_engine
+from db.session import get_async_session_factory
 from repositories import mcp_repo
 
 logger = logging.getLogger(__name__)
@@ -46,9 +45,7 @@ class ConnectionManager:
         if len(parts) < 3:
             raise ValueError(f'invalid mcp tool name {tool_name}')
         catalog_id, mcp_tool = parts[1], parts[2]
-        _ensure_engine()
-        assert async_session_factory is not None
-        async with async_session_factory() as session:
+        async with get_async_session_factory()() as session:
             connections = await mcp_repo.list_user_connections(session, user_id)
             conn = next(
                 (c for c in connections if c.catalog_id == catalog_id and c.enabled),

@@ -1,5 +1,6 @@
 import { API_BASE } from "../config";
 import type { ConnectionListResponse, ProviderName } from "../types/accounts";
+import type { StatisticsResponse, StatisticsWindow } from "../types/statistics";
 import type {
   BriefingLatest,
   McpCatalogItem,
@@ -41,8 +42,20 @@ export function createGatewayClient(getToken: () => Promise<string>) {
       const text = await response.text();
       let detail = text;
       try {
-        const json = JSON.parse(text) as { detail?: string };
-        if (json.detail) detail = json.detail;
+        const json = JSON.parse(text) as { detail?: unknown };
+        const raw = json.detail;
+        if (typeof raw === "string") detail = raw;
+        else if (Array.isArray(raw)) {
+          detail = raw
+            .map(item => {
+              if (typeof item === "string") return item;
+              if (item && typeof item === "object" && "msg" in item) {
+                return String((item as { msg: unknown }).msg);
+              }
+              return JSON.stringify(item);
+            })
+            .join("; ");
+        }
       } catch {
         /* plain text */
       }
@@ -69,6 +82,15 @@ export function createGatewayClient(getToken: () => Promise<string>) {
       if (params.mailbox_email) search.set("mailbox_email", params.mailbox_email);
       if (params.query) search.set("query", params.query);
       return request<EmailListResponse>(`/emails/?${search}`);
+    },
+
+    deleteEmail(emailId: string) {
+      return request<{ email_id: string; status: "deleted" }>(`/emails/${emailId}`, { method: "DELETE" });
+    },
+
+    emptyJunk(mailboxEmail?: string | null) {
+      const search = mailboxEmail ? `?${new URLSearchParams({ mailbox_email: mailboxEmail })}` : "";
+      return request<{ deleted: number; failed: number }>(`/emails/junk${search}`, { method: "DELETE" });
     },
 
     getThread(emailId: string) {
@@ -229,6 +251,17 @@ export function createGatewayClient(getToken: () => Promise<string>) {
       return request<void>(`/memory/facts/${id}/deactivate`, { method: "POST" });
     },
 
+    resetMyData() {
+      return request<{ ok: boolean; services: Record<string, { ok: boolean; rows?: number; error?: string }> }>(
+        "/admin/me/data",
+        { method: "DELETE" },
+      );
+    },
+
+    getAdminStatistics(window: StatisticsWindow) {
+      return request<StatisticsResponse>(`/admin/statistics?window=${window}`);
+    },
+
     memoryCommand(instruction: string) {
       return request<{ message: string }>("/memory/command", {
         method: "POST",
@@ -236,24 +269,16 @@ export function createGatewayClient(getToken: () => Promise<string>) {
       });
     },
 
-    async startProviderAuthorize(provider: ProviderName) {
-      const token = await getToken();
-      const response = await fetch(`${API_BASE}/accounts/${provider}/authorize`, {
-        headers: { Authorization: `Bearer ${token}` },
-        redirect: "manual",
-      });
-      if (response.status === 302 || response.status === 0) {
-        const location = response.headers.get("Location");
-        if (location) {
-          window.location.href = location;
-          return;
-        }
+    async startProviderAuthorize(provider: ProviderName, backfillMaxMessages: number) {
+      const params = new URLSearchParams();
+      params.set("backfill_max_messages", String(backfillMaxMessages));
+      const { authorize_url } = await request<{ authorize_url: string }>(
+        `/accounts/${provider}/authorize?${params}`,
+      );
+      if (!authorize_url) {
+        throw new GatewayError(502, "Provider authorize did not return a URL");
       }
-      if (!response.ok) {
-        const text = await response.text();
-        throw new GatewayError(response.status, text || "Failed to start OAuth");
-      }
-      throw new GatewayError(502, "Provider authorize did not return a redirect");
+      window.location.href = authorize_url;
     },
   };
 }

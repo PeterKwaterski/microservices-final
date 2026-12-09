@@ -1,9 +1,8 @@
 import json
 from typing import Any
-from uuid import UUID
 
 from clients.llm.openai_provider import get_llm_provider
-from db.session import async_session_factory, _ensure_engine
+from db.session import get_async_session_factory
 from repositories import briefing_repo
 from services.tools.execution_context import ExecutionContext
 
@@ -47,9 +46,7 @@ async def tool_save_snapshot(ctx: ExecutionContext, inputs: dict[str, Any]) -> d
             payload = json.loads(payload)
         except json.JSONDecodeError:
             payload = {'raw': payload}
-    _ensure_engine()
-    assert async_session_factory is not None
-    async with async_session_factory() as session:
+    async with get_async_session_factory()() as session:
         row = await briefing_repo.save_snapshot(
             session,
             user_id=ctx.caller.user_id,

@@ -6,7 +6,7 @@ from uuid import UUID
 from clients import email_clinet
 from exceptions import UpstreamEmailError
 from schemas.emails import DraftSendOverrides, GenerateDraftRequest
-from tests.conftest import SAMPLE_DRAFT_ID, SAMPLE_EMAIL_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID
+from tests.conftest import SAMPLE_DRAFT_ID, SAMPLE_EMAIL_ID, SAMPLE_THREAD_ID
 
 
 pytestmark = pytest.mark.unit

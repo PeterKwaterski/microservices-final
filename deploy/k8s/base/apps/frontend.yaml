@@ -1,0 +1,78 @@
+# frontend: Bun server: serves the SPA, /env.js (runtime PUBLIC_* config) and proxies /api to the gateway.
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  labels:
+    app.kubernetes.io/name: frontend
+spec:
+  selector:
+    app.kubernetes.io/name: frontend
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  labels:
+    app.kubernetes.io/name: frontend
+    app.kubernetes.io/component: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: frontend
+        app.kubernetes.io/component: app
+    spec:
+      containers:
+        - name: frontend
+          image: workplace-assistant/frontend
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: GATEWAY_URL
+              value: "http://api-gateway:8000"
+            - name: PORT
+              value: "3000"
+            - name: HOST
+              value: "0.0.0.0"
+            - name: PUBLIC_API_BASE
+              value: "/api"
+            - name: PUBLIC_AUTH0_DOMAIN
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: PUBLIC_AUTH0_DOMAIN
+            - name: PUBLIC_AUTH0_CLIENT_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: PUBLIC_AUTH0_CLIENT_ID
+            - name: PUBLIC_AUTH0_AUDIENCE
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: PUBLIC_AUTH0_AUDIENCE
+          # No health endpoint in the frontend server; TCP readiness only.
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 25m
+              memory: 96Mi
+            limits:
+              cpu: "500m"
+              memory: 256Mi

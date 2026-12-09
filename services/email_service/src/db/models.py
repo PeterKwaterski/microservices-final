@@ -29,6 +29,11 @@ class EmailConnection(Base):
         DateTime(timezone=True), nullable=True
     )
     backfill_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    backfill_max_messages: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    backfill_imported_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text('0')
+    )
+    backfill_target_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class EmailSummary(Base):
@@ -63,6 +68,8 @@ class EmailSummary(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # What the agent decided: junk | needs_attention | draft_ready (NULL = not classified yet).
+    agent_category: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     body: Mapped[EmailBody | None] = relationship(back_populates='summary', uselist=False)
 

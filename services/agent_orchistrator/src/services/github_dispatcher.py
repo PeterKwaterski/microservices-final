@@ -1,6 +1,6 @@
 import logging
 
-from db.session import async_session_factory, _ensure_engine
+from db.session import get_async_session_factory
 from middleware.internal_auth import CallerContext
 from repositories import workflows_repo
 from services.tools.execution_context import ExecutionContext
@@ -15,9 +15,7 @@ async def dispatch_github_workflows(raw: dict) -> None:
     if not user_id:
         return
     caller = CallerContext(user_id=user_id, email=None, authorization=None)
-    _ensure_engine()
-    assert async_session_factory is not None
-    async with async_session_factory() as session:
+    async with get_async_session_factory()() as session:
         await ensure_system_workflows(session, user_id)
         workflows = await workflows_repo.list_enabled_by_trigger(
             session, user_id, 'github_ingest'

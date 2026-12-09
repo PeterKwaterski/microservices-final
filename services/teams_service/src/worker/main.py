@@ -4,8 +4,9 @@ from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI
+from observability import bootstrap_observability
 
-from config import DELTA_SYNC_INTERVAL_SECONDS, WEBHOOK_PUBLIC_BASE_URL, WORKER_HOST, WORKER_PORT
+from config import DELTA_SYNC_INTERVAL_SECONDS, WORKER_HOST, WORKER_PORT
 from db.session import init_db
 from worker.http.webhooks import router as webhooks_router
 from worker.jobs.delta_sync import run_teams_delta_sweep
@@ -59,7 +60,13 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(lifespan=lifespan)
+    bootstrap_observability(app, default_service_name='teams-sync')
     app.include_router(webhooks_router)
+
+    @app.get('/health')
+    async def health():
+        return {'status': 'healthy'}
+
     return app
 
 

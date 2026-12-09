@@ -3,15 +3,24 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from middleware.internal_auth import CallerContext, require_caller
+from middleware.internal_auth import CallerContext, require_caller, require_user_action
 from db.session import get_db
-from schemas.emails import EmailDetail, EmailListResponse, MoveMessageRequest, MoveMessageResponse, ThreadResponse
+from schemas.emails import (
+    DeleteMessageResponse,
+    EmailDetail,
+    EmptyFolderResponse,
+    EmailListResponse,
+    MoveMessageRequest,
+    MoveMessageResponse,
+    ThreadResponse,
+)
 from services.email_service import (
     retrieve_email,
     retrieve_emails,
     retrieve_thread,
     retrieve_thread_by_thread_id,
 )
+from services.delete_service import delete_message, empty_junk
 from services.move_service import move_message_by_category
 
 router = APIRouter()
@@ -71,6 +80,32 @@ async def get_thread_by_id(
     session: AsyncSession = Depends(get_db),
 ):
     return await retrieve_thread_by_thread_id(caller, session, thread_id)
+
+
+@protected.delete(
+    '/emails/junk',
+    response_model=EmptyFolderResponse,
+    dependencies=[Depends(require_user_action)],
+)
+async def empty_junk_folder(
+    mailbox_email: str | None = None,
+    caller: CallerContext = Depends(require_caller),
+    session: AsyncSession = Depends(get_db),
+):
+    return await empty_junk(caller, session, mailbox_email=mailbox_email)
+
+
+@protected.delete(
+    '/emails/{email_id}',
+    response_model=DeleteMessageResponse,
+    dependencies=[Depends(require_user_action)],
+)
+async def delete_email(
+    email_id: UUID,
+    caller: CallerContext = Depends(require_caller),
+    session: AsyncSession = Depends(get_db),
+):
+    return await delete_message(caller, session, email_id)
 
 
 @protected.post('/emails/{email_id}/move', response_model=MoveMessageResponse)

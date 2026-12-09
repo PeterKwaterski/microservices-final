@@ -12,6 +12,5 @@ KAFKA_TOPIC_CONNECTION_CHANGED = os.getenv(
     'KAFKA_TOPIC_CONNECTION_CHANGED', 'mailbox.connection.changed'
 )
 
-INTERNAL_SERVICE_SECRET = os.getenv('INTERNAL_SERVICE_SECRET', 'dev-internal-secret')
-HOST = os.getenv('HOST', '0.0.0.0')
-PORT = int(os.getenv('PORT', '8004'))
+# No default: if unset, internal routes refuse every caller rather than accept a known value.
+INTERNAL_SERVICE_SECRET = os.getenv('INTERNAL_SERVICE_SECRET', '')

@@ -1,7 +1,7 @@
 import logging
 from uuid import UUID
 
-from db.session import async_session_factory, _ensure_engine
+from db.session import get_async_session_factory
 from middleware.internal_auth import CallerContext
 from repositories import workflows_repo
 from schemas.emails import IngestedEventPayload
@@ -26,9 +26,7 @@ async def dispatch_ingest_workflows(raw: dict) -> None:
     email_id = UUID(payload.email_id)
     event_dict = raw
 
-    _ensure_engine()
-    assert async_session_factory is not None
-    async with async_session_factory() as session:
+    async with get_async_session_factory()() as session:
         await ensure_system_workflows(session, payload.user_id)
         workflows = await workflows_repo.list_enabled_by_trigger(
             session, payload.user_id, 'email_ingest'
@@ -56,5 +54,5 @@ async def dispatch_ingest_workflows(raw: dict) -> None:
                 payload.mailbox_email,
                 {**event_dict, 'workflow_id': str(workflow.id)},
                 str(e),
-                action='workflow',
+                action='pipeline',  # retries replay the whole ingest event
             )

@@ -1,6 +1,5 @@
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
-from uuid import UUID
 
 import pytest
 
@@ -24,6 +23,7 @@ def _summary_orm():
     row.received_at = datetime(2025, 1, 15, 12, 0, tzinfo=timezone.utc)
     row.read = False
     row.connection_mailbox_email = "user@example.com"
+    row.agent_category = None
     return row
 
 

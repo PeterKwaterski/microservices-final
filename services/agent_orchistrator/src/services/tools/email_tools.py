@@ -2,11 +2,11 @@ import logging
 from typing import Any
 from uuid import UUID
 
-from clients import email_client
+from clients import context_client, email_client
 from clients.email_client import EmailClientError
 from clients.llm.openai_provider import get_llm_provider
 from middleware.internal_auth import CallerContext
-from schemas.context import FactSource, ProposedFact
+from schemas.context import ContextQueryResponse, FactSource, ProposedFact
 from schemas.emails import EmailDetail, MailCategory
 from services.classify import classify_and_extract_email
 from services.context_flow import (
@@ -80,7 +80,10 @@ async def apply_category_actions(
     prompt_block: str = '',
     mailbox_email: str | None = None,
 ) -> dict[str, Any]:
+    logger.info('email classified email_id=%s category=%s', email_id, category)
     if category == 'needs_attention':
+        # Stays in the inbox; email-api records the decision so the UI can show it.
+        await email_client.move_email(caller, email_id, 'needs_attention')
         return {'action': 'none', 'category': category}
     if category == 'junk':
         await email_client.move_email(caller, email_id, 'junk')
@@ -155,8 +158,6 @@ async def tool_aggregate_stats(ctx: ExecutionContext, inputs: dict[str, Any]) ->
 
 
 async def tool_context_query(ctx: ExecutionContext, inputs: dict[str, Any]) -> dict[str, Any]:
-    from clients import context_client
-
     query_text = str(inputs.get('query_text') or '')
     limit = int(inputs.get('limit') or 8)
     if not query_text and ctx.cache.get('email'):
@@ -169,8 +170,6 @@ async def tool_context_query(ctx: ExecutionContext, inputs: dict[str, Any]) -> d
             ctx.caller, query_text, limit=limit
         )
     except context_client.ContextClientError:
-        from schemas.context import ContextQueryResponse
-
         response = ContextQueryResponse()
     return {
         'prompt_block': response.prompt_block,

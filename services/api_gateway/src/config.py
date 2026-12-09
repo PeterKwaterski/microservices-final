@@ -23,7 +23,16 @@ GITHUB_CLIENT_ID = os.getenv('GITHUB_CLIENT_ID')
 GITHUB_CLIENT_SECRET = os.getenv('GITHUB_CLIENT_SECRET')
 TEAMS_SERVICE_URL = os.getenv('TEAMS_SERVICE_URL', 'http://localhost:8005')
 GITHUB_SERVICE_URL = os.getenv('GITHUB_SERVICE_URL', 'http://localhost:8007')
+CONTEXT_SERVICE_URL = os.getenv('CONTEXT_SERVICE_URL', 'http://localhost:8003')
 OAUTH_REDIRECT_BASE_URL = os.getenv('OAUTH_REDIRECT_BASE_URL')
 OAUTH_STATE_SECRET = os.getenv('OAUTH_STATE_SECRET')
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:3000')
 FRONTEND_ORIGIN = os.getenv('FRONTEND_ORIGIN', 'http://localhost:3000')
+
+PROMETHEUS_URL = os.getenv('PROMETHEUS_URL', 'http://localhost:9090')
+
+ADMIN_STATISTICS_PERMISSION = 'admin:statistics'
+
+# Sent only on user-initiated destructive calls (deleting mail); email-api refuses them
+# without it, so the agent, which calls email-api directly, can never delete.
+USER_ACTION_SECRET = os.getenv('USER_ACTION_SECRET', '')

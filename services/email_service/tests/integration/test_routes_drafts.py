@@ -4,7 +4,7 @@ from uuid import uuid4
 import pytest
 
 from schemas.emails import DraftDetailResponse, DraftResponse, SendDraftResponse
-from tests.constants import SAMPLE_DRAFT_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID
+from tests.constants import SAMPLE_DRAFT_ID, SAMPLE_THREAD_ID
 
 
 pytestmark = pytest.mark.integration

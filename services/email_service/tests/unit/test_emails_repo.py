@@ -1,7 +1,6 @@
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from sqlalchemy.engine import Result
 
 from repositories.emails_repo import get_emails
 from tests.constants import USER_ID

@@ -1,12 +1,20 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GatewayError } from "../api/gatewayClient";
 import { useGateway } from "../api/GatewayContext";
 import type { DraftSendOverrides } from "../types/email";
 
 export function useCreateDraft() {
   const gateway = useGateway();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (threadId: string) => gateway.createDraft(threadId),
+    onSuccess: async (result, threadId) => {
+      await qc.invalidateQueries({ queryKey: ["draft-by-thread", threadId] });
+      await qc.prefetchQuery({
+        queryKey: ["draft", result.draft_id],
+        queryFn: () => gateway.getDraft(result.draft_id),
+      });
+    },
   });
 }
 

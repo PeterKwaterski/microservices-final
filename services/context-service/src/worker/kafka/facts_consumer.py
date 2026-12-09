@@ -3,6 +3,7 @@ import json
 import logging
 
 from aiokafka import AIOKafkaConsumer
+from observability import kafka_metrics_for_service, process_kafka_message
 from pydantic import ValidationError
 
 from config import (
@@ -15,6 +16,7 @@ from schemas.context import FactsProposedEvent
 from services.merge import ingest_proposed_fact
 
 logger = logging.getLogger(__name__)
+_metrics = kafka_metrics_for_service('context-service')
 
 
 async def run_facts_proposed_consumer(stop_event: asyncio.Event) -> None:
@@ -39,17 +41,20 @@ async def run_facts_proposed_consumer(stop_event: asyncio.Event) -> None:
                 break
             for _tp, messages in records.items():
                 for message in messages:
-                    try:
-                        raw = json.loads(message.value.decode('utf-8'))
-                        event = FactsProposedEvent.model_validate(raw)
-                        await handle_facts_proposed(event)
+                    topic = message.topic or KAFKA_TOPIC_CONTEXT_FACTS_PROPOSED
+
+                    async def _handle(msg=message) -> None:
+                        try:
+                            raw = json.loads(msg.value.decode('utf-8'))
+                            event = FactsProposedEvent.model_validate(raw)
+                            await handle_facts_proposed(event)
+                        except ValidationError:
+                            logger.exception('invalid facts.proposed payload')
+                        except Exception:
+                            logger.exception('facts.proposed handler failed')
                         await consumer.commit()
-                    except ValidationError:
-                        logger.exception('invalid facts.proposed payload')
-                        await consumer.commit()
-                    except Exception:
-                        logger.exception('facts.proposed handler failed')
-                        await consumer.commit()
+
+                    await process_kafka_message(_metrics, topic=topic, handler=_handle)
     finally:
         await consumer.stop()
 

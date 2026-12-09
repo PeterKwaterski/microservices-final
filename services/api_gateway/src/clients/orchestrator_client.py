@@ -1,6 +1,7 @@
 import httpx2
 
 from config import AGENT_ORCHESTRATOR_URL, TIMEOUT
+from clients.http_pool import pooled_client
 
 
 class OrchestratorClientError(Exception):
@@ -23,7 +24,7 @@ async def request(
     json: dict | None = None,
     params: dict | None = None,
 ) -> httpx2.Response:
-    async with httpx2.AsyncClient(
+    async with pooled_client(
         base_url=AGENT_ORCHESTRATOR_URL,
         timeout=timeout(),
     ) as client:

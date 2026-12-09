@@ -10,6 +10,7 @@ from schemas.accounts import (
     RegisterConnectionResponse,
     RevokeConnectionResponse,
 )
+from clients.http_pool import pooled_client
 
 
 def client_timeout() -> httpx2.Timeout:
@@ -53,7 +54,7 @@ async def register_connection(
     if body.account_key:
         payload['account_key'] = body.account_key
     try:
-        async with httpx2.AsyncClient(
+        async with pooled_client(
             base_url=CONNECTION_SERVICE_URL, timeout=client_timeout()
         ) as client:
             response = await client.post('/connections', json=payload, headers=headers)
@@ -74,7 +75,7 @@ async def register_connection(
 
 async def list_connections(headers: dict) -> ConnectionListResponse:
     try:
-        async with httpx2.AsyncClient(
+        async with pooled_client(
             base_url=CONNECTION_SERVICE_URL, timeout=client_timeout()
         ) as client:
             response = await client.get('/connections', headers=headers)
@@ -94,9 +95,9 @@ async def list_connections(headers: dict) -> ConnectionListResponse:
 
 
 async def revoke_connection(headers: dict, mailbox_email: str) -> RevokeConnectionResponse:
-    key = mailbox_email.strip().lower()
+    key = mailbox_email.strip()
     try:
-        async with httpx2.AsyncClient(
+        async with pooled_client(
             base_url=CONNECTION_SERVICE_URL, timeout=client_timeout()
         ) as client:
             response = await client.delete(f'/connections/{key}', headers=headers)

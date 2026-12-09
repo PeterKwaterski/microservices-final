@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 
-from config import KAFKA_BOOTSTRAP_SERVERS, OUTBOX_POLL_INTERVAL_SECONDS
+from config import OUTBOX_POLL_INTERVAL_SECONDS
 from db.session import async_session_factory, init_db
 from repositories.outbox_repo import fetch_unpublished_batch, mark_published
 from services.outbox_payloads import kafka_partition_key, kafka_topic_for_event_type

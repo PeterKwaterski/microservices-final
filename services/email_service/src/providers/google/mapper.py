@@ -1,8 +1,10 @@
 import base64
+import html
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 
-from providers.types import IngestedMessage
+from config import AGENT_FOLDER_JUNK, AGENT_FOLDER_REVIEW
+from providers.types import TRASH_FOLDER, IngestedMessage
 
 
 def header_map(payload: dict) -> dict[str, str]:
@@ -51,6 +53,25 @@ def parse_received_at(internal_date: str | None, date_header: str | None) -> dat
     return datetime.now(UTC)
 
 
+def infer_gmail_folder_name(
+    label_ids: list[str], label_names: dict[str, str] | None = None
+) -> str:
+    """Map Gmail labels to our folder. The agent's own labels (Junk / Review) win over
+    INBOX: review mail keeps its INBOX label, so checking INBOX first would undo the move."""
+    names = {(label_names or {}).get(label_id, label_id) for label_id in label_ids}
+    if 'TRASH' in label_ids:
+        return TRASH_FOLDER
+    if AGENT_FOLDER_JUNK in names:
+        return AGENT_FOLDER_JUNK
+    if AGENT_FOLDER_REVIEW in names:
+        return AGENT_FOLDER_REVIEW
+    if 'INBOX' in label_ids:
+        return 'INBOX'
+    if 'SENT' in label_ids:
+        return 'SENT'
+    return 'INBOX'
+
+
 def gmail_message_to_ingested(
     resource: dict,
     *,
@@ -74,7 +95,7 @@ def gmail_message_to_ingested(
         to_address=headers.get('to'),
         cc=headers.get('cc'),
         bcc=headers.get('bcc'),
-        snippet=resource.get('snippet'),
+        snippet=html.unescape(resource.get('snippet') or '') or None,  # Gmail snippets are HTML-escaped
         body_text='\n'.join(text_parts).strip() or None,
         body_html='\n'.join(html_parts).strip() or None,
         received_at=parse_received_at(resource.get('internalDate'), headers.get('date')),

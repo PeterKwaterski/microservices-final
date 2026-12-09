@@ -3,15 +3,10 @@ from uuid import UUID
 import httpx2
 from pydantic import ValidationError
 
-from config import AGENT_ORCHESTRATOR_URL, DRAFT_GENERATION_TIMEOUT, TIMEOUT
+from config import AGENT_ORCHESTRATOR_URL, DRAFT_GENERATION_TIMEOUT
 from exceptions import UpstreamLlmError
 from middleware.internal_auth import CallerContext
 from schemas.emails import GeneratedDraftContent
-
-
-def client_timeout() -> httpx2.Timeout:
-    seconds = float(TIMEOUT) if TIMEOUT is not None else 5.0
-    return httpx2.Timeout(seconds)
 
 
 def draft_generation_timeout() -> httpx2.Timeout:

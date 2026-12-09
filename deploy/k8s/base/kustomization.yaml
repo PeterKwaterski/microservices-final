@@ -1,0 +1,88 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Portable base: plain manifests, no cloud-specific settings.
+# Cloud specifics (image registry, storage class, public host) live in overlays/.
+namespace: workplace-assistant
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: workplace-assistant
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  # data plane
+  - databases.yaml
+  - redpanda.yaml
+  - kafka-init-job.yaml
+  # application services
+  - apps/api-gateway.yaml
+  - apps/email-api.yaml
+  - apps/email-sync.yaml
+  - apps/agent-orchestrator.yaml
+  - apps/context-service.yaml
+  - apps/connection-service.yaml
+  - apps/teams-api.yaml
+  - apps/teams-sync.yaml
+  - apps/github-service.yaml
+  - apps/frontend.yaml
+  # observability
+  - observability.yaml
+  # edge + scaling
+  - ingress.yaml
+  - hpa.yaml
+
+# NOTE: kustomize's default load restrictor forbids reading files outside this
+# directory, so the DB init scripts, Redpanda topic script and observability
+# configs are COPIES of infrastructure/** under base/files/. Keep them in sync
+# when the originals change (line endings normalised to LF).
+configMapGenerator:
+  - name: app-config
+    envs:
+      - app-config.env
+  - name: email-db-init
+    files:
+      - files/db/init/01-create-databases.sql
+      - files/db/init/02-email-schema.sh
+  - name: context-db-init
+    files:
+      - files/db/context-init/01-schema.sql
+  - name: connections-db-init
+    files:
+      - files/db/connections-init/01-schema.sql
+  - name: orchestrator-db-init
+    files:
+      - files/db/orchestrator-init/01-schema.sql
+      - files/db/orchestrator-init/02-trigger-types.sql
+  - name: teams-db-init
+    files:
+      - files/db/teams-init/01-schema.sql
+  - name: github-db-init
+    files:
+      - files/db/github-init/01-schema.sql
+  - name: redpanda-init-topics
+    files:
+      - files/redpanda/init-topics.sh
+  - name: prometheus-config
+    files:
+      - files/observability/prometheus/prometheus.yml
+  - name: otel-collector-config
+    files:
+      - files/observability/otel-collector/config.yaml
+  - name: grafana-datasources
+    files:
+      - files/observability/grafana/provisioning/datasources/prometheus.yml
+  - name: grafana-dashboard-provider
+    files:
+      - files/observability/grafana/provisioning/dashboards/dashboards.yml
+  - name: grafana-dashboards
+    files:
+      - files/observability/grafana/provisioning/dashboards/json/gateway-overview.json
+      - files/observability/grafana/provisioning/dashboards/json/per-service-http.json
+
+# secrets.env is gitignored. Create it from secret.example.env before building.
+secretGenerator:
+  - name: app-secrets
+    envs:
+      - secrets.env

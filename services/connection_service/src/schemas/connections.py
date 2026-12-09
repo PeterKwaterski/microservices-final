@@ -18,6 +18,7 @@ class RegisterConnectionRequest(BaseModel):
     access_token: str | None = None
     access_token_expires_at: datetime | None = None
     provider_account_id: str | None = None
+    backfill_max_messages: int | None = Field(default=None, ge=1, le=500)
 
 
 class ConnectionSummary(BaseModel):

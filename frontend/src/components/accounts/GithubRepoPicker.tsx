@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
+import { GatewayError } from "../../api/gatewayClient";
 import { useGateway } from "../../api/GatewayContext";
 
 export function GithubRepoPicker() {
@@ -11,11 +12,15 @@ export function GithubRepoPicker() {
   );
 
   const granted = useQuery({ queryKey: ["github-repos"], queryFn: () => gateway.listGithubRepos() });
+  // List repos straight away (most recently updated first) and filter as the user types.
+  const search = useDeferredValue(query.trim());
   const browse = useQuery({
-    queryKey: ["github-browse", query],
-    queryFn: () => gateway.browseGithubRepos(query),
-    enabled: query.length >= 2,
+    queryKey: ["github-browse", search],
+    queryFn: () => gateway.browseGithubRepos(search),
+    placeholderData: previous => previous,
+    retry: false,
   });
+  const notConnected = browse.error instanceof GatewayError && [400, 401, 404].includes(browse.error.status);
 
   const save = useMutation({
     mutationFn: (repos: Array<{ owner: string; repo: string; repo_id?: number }>) =>
@@ -49,22 +54,18 @@ export function GithubRepoPicker() {
   }
 
   return (
-    <section className="rounded-lg border border-border bg-surface-elevated p-4 space-y-3">
+    <section className="space-y-3">
       <h2 className="text-sm font-semibold">GitHub repositories</h2>
       <p className="text-xs text-muted">
-        Select repos the assistant may read issues from and create issues in via workflows.
+        The assistant only reads and creates issues in the repos you select.
+        {granted.data?.items?.length
+          ? ` Selected: ${granted.data.items.map(r => `${r.owner}/${r.repo}`).join(", ")}.`
+          : " None selected."}
       </p>
-      {granted.data?.items?.length ? (
-        <p className="text-xs text-muted">
-          Granted: {granted.data.items.map(r => `${r.owner}/${r.repo}`).join(", ")}
-        </p>
-      ) : (
-        <p className="text-xs text-muted">No repos selected yet. Connect GitHub first.</p>
-      )}
       <div className="flex gap-2">
         <input
           className="flex-1 h-9 rounded-md bg-surface-canvas border border-border px-2 text-sm"
-          placeholder="Search your repos…"
+          placeholder="Filter your repos…"
           value={query}
           onChange={e => setQuery(e.target.value)}
         />
@@ -74,10 +75,18 @@ export function GithubRepoPicker() {
           disabled={save.isPending || Object.keys(selected).length === 0}
           onClick={() => void saveSelection()}
         >
-          Save selection
+          Save
         </button>
       </div>
-      {browse.isFetching && <p className="text-xs text-muted">Searching…</p>}
+      {browse.isFetching && <p className="text-xs text-muted">Loading repos…</p>}
+      {browse.error && (
+        <p className="text-xs text-red-400">
+          {notConnected ? "Connect GitHub to choose repos." : `Couldn't load repos: ${browse.error.message}`}
+        </p>
+      )}
+      {browse.data && browse.data.items.length === 0 && (
+        <p className="text-xs text-muted">No repos match “{search}”.</p>
+      )}
       <ul className="max-h-48 overflow-y-auto space-y-1">
         {(browse.data?.items ?? []).map(r => {
           const key = `${r.owner}/${r.repo}`;

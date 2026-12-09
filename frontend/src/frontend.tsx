@@ -7,14 +7,34 @@
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
 
-const elem = document.getElementById("root")!;
-const app = (
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+function loadRuntimeEnv(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "/env.js";
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Failed to load /env.js"));
+    document.head.appendChild(script);
+  });
+}
 
-// https://bun.com/docs/bundler/hot-reloading#import-meta-hot-data
-(import.meta.hot.data.root ??= createRoot(elem)).render(app);
+async function bootstrap() {
+  await loadRuntimeEnv();
+  const { App } = await import("./App");
+
+  const elem = document.getElementById("root")!;
+  const app = (
+    <StrictMode>
+      <App />
+    </StrictMode>
+  );
+
+  // https://bun.com/docs/bundler/hot-reloading#import-meta-hot-data
+  const root =
+    import.meta.hot != null
+      ? (import.meta.hot.data.root ??= createRoot(elem))
+      : createRoot(elem);
+  root.render(app);
+}
+
+void bootstrap();

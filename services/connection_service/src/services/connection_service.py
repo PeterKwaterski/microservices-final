@@ -1,6 +1,6 @@
 from typing import cast
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.models import ProviderConnection
@@ -63,6 +63,7 @@ async def register_connection(
         provider=body.provider,
         capabilities=capabilities,
         event='linked',
+        backfill_max_messages=body.backfill_max_messages,
     )
     summary = _to_summary(row, capabilities)
     return RegisterConnectionResponse(**summary.model_dump(), backfill_status='started')
@@ -90,12 +91,12 @@ async def disconnect(
     await session.flush()
     await publish_connection_changed(
         user_id=caller.user_id,
-        account_key=normalized,
+        account_key=row.account_key,
         provider=row.provider,
         capabilities=capabilities,
         event='unlinked',
     )
-    return RevokeConnectionResponse(account_key=normalized)
+    return RevokeConnectionResponse(account_key=row.account_key)
 
 
 async def token_bundle_for_account(

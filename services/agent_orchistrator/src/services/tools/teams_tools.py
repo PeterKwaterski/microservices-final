@@ -4,8 +4,6 @@ from uuid import UUID
 from clients.llm.openai_provider import get_llm_provider
 from clients import teams_client
 from middleware.internal_auth import CallerContext
-from schemas.context import ProposedFact
-from services.context_flow import publish_proposed_facts
 from services.tools.execution_context import ExecutionContext
 
 

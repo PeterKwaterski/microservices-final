@@ -20,20 +20,21 @@ def to_email_summary(row: EmailListRow) -> EmailSummary:
     return EmailSummary(
         email_id=summary.email_id,
         thread_id=row.thread_id,
-        subject=summary.subject or "",
-        from_address=summary.from_address or "",
-        to=summary.to_address or "",
-        snippet=summary.snippet or "",
+        subject=summary.subject or '',
+        from_address=summary.from_address or '',
+        to=summary.to_address or '',
+        snippet=summary.snippet or '',
         received_at=summary.received_at,
         read=summary.read,
         connection_mailbox_email=summary.connection_mailbox_email,
+        agent_category=summary.agent_category,
     )
 
 def body_field(body, attr: str) -> str:
     if body is None:
-        return ""
+        return ''
     value = getattr(body, attr)
-    return value or ""
+    return value or ''
 
 
 def mailbox_from_thread_messages(messages: list[EmailDetailRow]) -> str | None:
@@ -50,10 +51,10 @@ def to_email_detail(row: EmailDetailRow) -> EmailDetail:
     body = row.body
     return EmailDetail(
         summary=summary,
-        cc=body_field(body, "cc"),
-        bcc=body_field(body, "bcc"),
-        body_text=body_field(body, "body_text"),
-        body_html=body_field(body, "body_html"),
+        cc=body_field(body, 'cc'),
+        bcc=body_field(body, 'bcc'),
+        body_text=body_field(body, 'body_text'),
+        body_html=body_field(body, 'body_html'),
         attachments=[],
     )
 
@@ -93,7 +94,7 @@ async def retrieve_email(
 ) -> EmailDetail:
     row = await get_email(session, caller.user_id, email_id)
     if row is None:
-        raise HTTPException(status_code=404, detail="Email not found")
+        raise HTTPException(status_code=404, detail='Email not found')
     return to_email_detail(row)
 
 
@@ -104,7 +105,7 @@ async def retrieve_thread(
 ) -> ThreadResponse:
     row = await get_thread(session, caller.user_id, email_id)
     if row is None:
-        raise HTTPException(status_code=404, detail="Email not found")
+        raise HTTPException(status_code=404, detail='Email not found')
     return ThreadResponse(
         thread_id=row.thread_id,
         messages=[to_email_detail(message) for message in row.messages],
@@ -119,7 +120,7 @@ async def retrieve_thread_by_thread_id(
 ) -> ThreadResponse:
     row = await get_thread_by_thread_id(session, caller.user_id, thread_id)
     if row is None:
-        raise HTTPException(status_code=404, detail="Thread not found")
+        raise HTTPException(status_code=404, detail='Thread not found')
     return ThreadResponse(
         thread_id=row.thread_id,
         messages=[to_email_detail(message) for message in row.messages],

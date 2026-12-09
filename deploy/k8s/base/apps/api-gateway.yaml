@@ -1,0 +1,187 @@
+# api-gateway: Stateless HTTP edge; scaled by HPA (see hpa.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+  labels:
+    app.kubernetes.io/name: api-gateway
+spec:
+  selector:
+    app.kubernetes.io/name: api-gateway
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  labels:
+    app.kubernetes.io/name: api-gateway
+    app.kubernetes.io/component: app
+spec:
+  # replicas omitted on purpose: owned by the HorizontalPodAutoscaler
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api-gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: api-gateway
+        app.kubernetes.io/component: app
+    spec:
+      containers:
+        - name: api-gateway
+          image: workplace-assistant/api-gateway
+          command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: EMAIL_SERVICE_URL
+              value: "http://email-api:8000"
+            - name: CONNECTION_SERVICE_URL
+              value: "http://connection-service:8004"
+            - name: TEAMS_SERVICE_URL
+              value: "http://teams-api:8005"
+            - name: GITHUB_SERVICE_URL
+              value: "http://github-service:8007"
+            - name: CONTEXT_SERVICE_URL
+              value: "http://context-service:8003"
+            - name: USER_ACTION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: USER_ACTION_SECRET
+            - name: INTERNAL_SERVICE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: INTERNAL_SERVICE_SECRET
+            - name: AGENT_ORCHESTRATOR_URL
+              value: "http://agent-orchestrator:8002"
+            - name: CRON_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: CRON_SECRET
+            - name: TIMEOUT
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: TIMEOUT
+            - name: DRAFT_GENERATION_TIMEOUT
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: DRAFT_GENERATION_TIMEOUT
+            - name: AUTH0_DOMAIN
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: AUTH0_DOMAIN
+            - name: AUTH0_API_AUDIENCE
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: AUTH0_API_AUDIENCE
+            - name: GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: GOOGLE_CLIENT_ID
+            - name: GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: GOOGLE_CLIENT_SECRET
+            - name: MICROSOFT_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: MICROSOFT_CLIENT_ID
+            - name: MICROSOFT_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: MICROSOFT_CLIENT_SECRET
+            - name: GITHUB_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: GITHUB_CLIENT_ID
+            - name: GITHUB_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: GITHUB_CLIENT_SECRET
+            - name: MICROSOFT_TENANT_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: MICROSOFT_TENANT_ID
+            - name: OAUTH_REDIRECT_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: OAUTH_REDIRECT_BASE_URL
+            - name: OAUTH_STATE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: OAUTH_STATE_SECRET
+            - name: FRONTEND_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: FRONTEND_URL
+            - name: FRONTEND_ORIGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: FRONTEND_ORIGIN
+            - name: PROMETHEUS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: PROMETHEUS_URL
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: OTEL_EXPORTER_OTLP_ENDPOINT
+            - name: OTEL_TRACING_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: OTEL_TRACING_ENABLED
+            - name: METRICS_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: METRICS_ENABLED
+            - name: OTEL_SERVICE_NAME
+              value: "api-gateway"
+          readinessProbe:
+            httpGet:
+              path: /emails/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /emails/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 300m
+              memory: 128Mi
+            limits:
+              cpu: "1000m"
+              memory: 384Mi

@@ -1,0 +1,129 @@
+# connection-service: Token broker for provider connections.
+apiVersion: v1
+kind: Service
+metadata:
+  name: connection-service
+  labels:
+    app.kubernetes.io/name: connection-service
+spec:
+  selector:
+    app.kubernetes.io/name: connection-service
+  ports:
+    - name: http
+      port: 8004
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: connection-service
+  labels:
+    app.kubernetes.io/name: connection-service
+    app.kubernetes.io/component: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: connection-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: connection-service
+        app.kubernetes.io/component: app
+    spec:
+      initContainers:
+        - name: wait-for-deps
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - "for t in connections-db:5432 redpanda:9092; do h=${t%:*}; p=${t#*:}; until nc -z -w 2 $h $p; do echo waiting for $t; sleep 2; done; done"
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+      containers:
+        - name: connection-service
+          image: workplace-assistant/connection-service
+          command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8004"]
+          ports:
+            - name: http
+              containerPort: 8004
+          env:
+            - name: USER_ACTION_SECRET_SHA256
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: USER_ACTION_SECRET_SHA256
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: CONNECTIONS_POSTGRES_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: CONNECTIONS_POSTGRES_PASSWORD
+            - name: DB_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: CONNECTIONS_POSTGRES_DB
+            - name: DATABASE_URL
+              value: "$(DB_USER):$(DB_PASSWORD)@connections-db:5432/$(DB_NAME)"
+            - name: TOKEN_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: TOKEN_ENCRYPTION_KEY
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "redpanda:9092"
+            - name: KAFKA_TOPIC_CONNECTION_CHANGED
+              value: "mailbox.connection.changed"
+            - name: INTERNAL_SERVICE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: app-secrets
+                  key: INTERNAL_SERVICE_SECRET
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: OTEL_EXPORTER_OTLP_ENDPOINT
+            - name: OTEL_TRACING_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: OTEL_TRACING_ENABLED
+            - name: METRICS_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: METRICS_ENABLED
+            - name: OTEL_SERVICE_NAME
+              value: "connection-service"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 200m
+              memory: 128Mi
+            limits:
+              cpu: "1000m"
+              memory: 384Mi

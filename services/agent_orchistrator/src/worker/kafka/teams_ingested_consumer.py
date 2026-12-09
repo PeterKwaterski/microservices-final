@@ -3,12 +3,14 @@ import json
 import logging
 
 from aiokafka import AIOKafkaConsumer
+from observability import kafka_metrics_for_service, process_kafka_message
 
-from config import KAFKA_BOOTSTRAP_SERVERS, KAFKA_CONSUMER_GROUP
+from config import KAFKA_BOOTSTRAP_SERVERS, KAFKA_CONSUMER_GROUP, KAFKA_TOPIC_TEAMS_INGESTED
 from services.teams_dispatcher import dispatch_teams_workflows
 
 logger = logging.getLogger(__name__)
-TOPIC = __import__('os').getenv('KAFKA_TOPIC_TEAMS_INGESTED', 'teams.message.ingested')
+_metrics = kafka_metrics_for_service('agent-orchestrator')
+TOPIC = KAFKA_TOPIC_TEAMS_INGESTED
 
 
 async def run_teams_ingested_consumer(stop_event: asyncio.Event) -> None:
@@ -29,10 +31,12 @@ async def run_teams_ingested_consumer(stop_event: asyncio.Event) -> None:
             for _tp, messages in records.items():
                 for message in messages:
                     payload = json.loads(message.value.decode('utf-8'))
-                    try:
-                        await dispatch_teams_workflows(payload)
+                    topic = message.topic or TOPIC
+
+                    async def _handle(pl: dict = payload) -> None:
+                        await dispatch_teams_workflows(pl)
                         await consumer.commit()
-                    except Exception:
-                        logger.exception('teams ingest handler failed')
+
+                    await process_kafka_message(_metrics, topic=topic, handler=_handle)
     finally:
         await consumer.stop()

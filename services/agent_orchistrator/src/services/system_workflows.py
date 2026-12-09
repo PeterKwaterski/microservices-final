@@ -1,11 +1,10 @@
 SYSTEM_CLASSIFY_INSTRUCTIONS = (
-    'When a new email arrives, classify it, store durable facts, and act: '
-    'junk mail is moved to junk; draft-ready mail gets an AI draft and moves to review; '
-    'needs_attention stays in inbox.'
+    'Sorts new email: junk goes to Junk, routine mail gets a reply drafted and goes to Review, '
+    'and anything that needs you stays in the inbox, marked as needing attention.'
 )
 
 SYSTEM_TEAMS_INSTRUCTIONS = (
-    'On new Teams chat messages, classify as draft_ready, needs_attention, or ignore; apply status accordingly.'
+    'Marks new Teams messages that need you, and drafts replies to routine ones.'
 )
 
 SYSTEM_TEAMS_COMPILED = {
@@ -37,7 +36,7 @@ SYSTEM_TEAMS_COMPILED = {
 }
 
 SYSTEM_BRIEFING_INSTRUCTIONS = (
-    'Each morning, aggregate mailbox stats, load relevant memory, and write a helpful briefing.'
+    'Every morning at 8:00 UTC, summarises what came in and what still needs you.'
 )
 
 SYSTEM_CLASSIFY_COMPILED = {
@@ -158,3 +157,42 @@ SYSTEM_BRIEFING_COMPILED = {
         },
     ],
 }
+
+
+SYSTEM_GITHUB_ISSUES_INSTRUCTIONS = (
+    'When someone asks for an issue, task or bug report, opens it in the repo the conversation '
+    'is about. Only repos you selected on the Accounts page are used.'
+)
+
+
+def _github_issues_compiled(source: str, id_field: str) -> dict:
+    return {
+        'version': 1,
+        'tools_available': ['github.plan_issue', 'github.create_issue'],
+        'steps': [
+            {
+                'id': 'plan',
+                'type': 'tool',
+                'tool': 'github.plan_issue',
+                'inputs': {'source': source, id_field: f'{{{{event.{id_field}}}}}'},
+            },
+            {
+                'id': 'create',
+                'type': 'tool',
+                'tool': 'github.create_issue',
+                'when': 'steps.plan.should_create',
+                'inputs': {
+                    'owner': '{{steps.plan.owner}}',
+                    'repo': '{{steps.plan.repo}}',
+                    'title': '{{steps.plan.title}}',
+                    'body': '{{steps.plan.body}}',
+                    'source_channel': '{{steps.plan.source_channel}}',
+                    'source_id': '{{steps.plan.source_id}}',
+                },
+            },
+        ],
+    }
+
+
+SYSTEM_GITHUB_ISSUES_EMAIL_COMPILED = _github_issues_compiled('email', 'email_id')
+SYSTEM_GITHUB_ISSUES_TEAMS_COMPILED = _github_issues_compiled('teams', 'message_id')

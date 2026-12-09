@@ -4,11 +4,13 @@ from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI
+from observability import bootstrap_observability
 
 from config import HOST, PORT
 from db.session import close_db, init_db
 from routes.context import protected as context_router
 from worker.kafka.facts_consumer import run_facts_proposed_consumer
+from routes.user_data import router as user_data_router
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -32,7 +34,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+bootstrap_observability(app, default_service_name='context-service')
 app.include_router(context_router)
+app.include_router(user_data_router)
 
 
 @app.get('/health')

@@ -27,6 +27,9 @@ def to_connection_summary(row: EmailConnection) -> ConnectionSummary:
         provider_account_id=row.provider_account_id,
         backfill_completed_at=row.backfill_completed_at,
         backfill_error=row.backfill_error,
+        backfill_max_messages=row.backfill_max_messages,
+        backfill_imported_count=row.backfill_imported_count or 0,
+        backfill_target_count=row.backfill_target_count,
     )
 
 

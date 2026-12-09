@@ -22,6 +22,12 @@ def gateway_env(monkeypatch):
     monkeypatch.setenv("TIMEOUT", "5.0")
     monkeypatch.setenv("AUTH0_DOMAIN", "test.auth0.com")
     monkeypatch.setenv("AUTH0_API_AUDIENCE", "https://api.test.example")
+    monkeypatch.setenv("OTEL_TRACING_ENABLED", "false")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
+    monkeypatch.setenv("PROMETHEUS_URL", "http://prometheus.test")
+    monkeypatch.setenv("OTEL_TRACING_ENABLED", "false")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "")
+    monkeypatch.setenv("PROMETHEUS_URL", "http://prometheus.test")
 
 
 @pytest.fixture

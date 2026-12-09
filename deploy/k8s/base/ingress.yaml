@@ -1,0 +1,100 @@
+# ingress-nginx routing. Host `app.example.com` is a placeholder; overlays replace it
+# with APP_HOST (e.g. 203.0.113.10.nip.io).
+#
+# Public paths:
+#   /                              -> frontend:3000   (SPA + /env.js)
+#   /api/*                         -> api-gateway:8000 (prefix stripped, same as the frontend's own /api proxy)
+#   /webhooks/microsoft/graph      -> email-sync:8001  (Outlook change notifications)
+#   /webhooks/google/pubsub        -> email-sync:8001  (Gmail Pub/Sub push)
+#   /webhooks/microsoft/teams      -> teams-sync:8006  (Teams change notifications; served by the worker)
+#   /webhooks/github               -> github-service:8007
+#
+# TLS: Auth0's SPA SDK, Google OAuth and Microsoft Graph webhooks all need HTTPS on a
+# non-localhost host. Without cert-manager, ingress-nginx serves its self-signed default
+# certificate. To get a Let's Encrypt cert, install cert-manager + a ClusterIssuer named
+# letsencrypt-prod (scripts/k8s/create-doks-cluster.sh does this when LETSENCRYPT_EMAIL is
+# set). Only the `web` Ingress carries the annotation; `api` reuses the same app-tls secret
+# (annotating both would create two Certificates fighting over one secret).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 10m
+    cert-manager.io/cluster-issuer: letsencrypt-prod  # harmless if cert-manager is absent
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - app.example.com
+      secretName: app-tls
+  rules:
+    - host: app.example.com
+      http:
+        paths:
+          - path: /webhooks/microsoft/graph
+            pathType: Exact
+            backend:
+              service:
+                name: email-sync
+                port:
+                  number: 8001
+          - path: /webhooks/google/pubsub
+            pathType: Exact
+            backend:
+              service:
+                name: email-sync
+                port:
+                  number: 8001
+          - path: /webhooks/microsoft/teams
+            pathType: Exact
+            backend:
+              service:
+                name: teams-sync
+                port:
+                  number: 8006
+          - path: /webhooks/github
+            pathType: Exact
+            backend:
+              service:
+                name: github-service
+                port:
+                  number: 8007
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 3000
+---
+# Separate Ingress because rewrite-target applies to every path of an Ingress object.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    nginx.ingress.kubernetes.io/proxy-body-size: 10m
+    # Draft generation can take up to DRAFT_GENERATION_TIMEOUT (120s).
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - app.example.com
+      secretName: app-tls
+  rules:
+    - host: app.example.com
+      http:
+        paths:
+          - path: /api(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: api-gateway
+                port:
+                  number: 8000

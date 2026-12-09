@@ -4,11 +4,12 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 import httpx2
+from aiokafka import AIOKafkaProducer
 from sqlalchemy import text
 
 from clients.connection_broker import fetch_tokens, list_poll_targets
 from config import KAFKA_BOOTSTRAP_SERVERS, KAFKA_TOPIC_ISSUE_INGESTED
-from db.session import async_session_factory, init_db
+from db.session import factory as async_session_factory, init_db
 
 logger = logging.getLogger(__name__)
 
@@ -16,8 +17,6 @@ _last_poll: dict[str, datetime] = {}
 
 
 async def _publish_issue_event(user_id: str, issue: dict, owner: str, repo: str) -> None:
-    from aiokafka import AIOKafkaProducer
-
     event = {
         'event_version': 1,
         'user_id': user_id,

@@ -1,0 +1,14 @@
+# Build context for the service images is the repo root, but they only COPY
+# services/<name> and packages/observability. Send nothing else (node_modules, .git,
+# venvs), which made parallel builds slow and ran BuildKit out of memory.
+*
+!packages/observability
+!services
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.coverage
+**/tests
+**/.env
+**/build
+**/*.egg-info

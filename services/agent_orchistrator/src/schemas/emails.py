@@ -20,6 +20,7 @@ class EmailSummary(BaseModel):
     snippet: str
     received_at: datetime
     read: bool
+    connection_mailbox_email: Optional[str] = None
 
 
 class EmailDetail(BaseModel):
@@ -41,6 +42,7 @@ class EmailListResponse(BaseModel):
 class ThreadResponse(BaseModel):
     thread_id: UUID
     messages: list[EmailDetail]
+    mailbox_email: Optional[str] = None
 
 
 class GenerateDraftRequest(BaseModel):
@@ -76,10 +78,6 @@ class MoveMessageResponse(BaseModel):
     category: AgentMoveCategory
     action: Literal['moved', 'none']
     folder: str | None = None
-
-
-class ClassificationResult(BaseModel):
-    category: MailCategory
 
 
 class ClassifyAndExtractResult(BaseModel):

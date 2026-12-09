@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useAccounts } from "../../hooks/useAccounts";
 import { FOLDERS } from "./folders";
 
 type FolderNavProps = {
@@ -7,13 +8,17 @@ type FolderNavProps = {
 };
 
 export function FolderNav({ activeFolderId, onSelectFolder }: FolderNavProps) {
+  const accounts = useAccounts();
+  const noAccounts = accounts.data != null && accounts.data.items.length === 0;
   return (
     <nav className="flex flex-col h-full border-r border-border bg-[#1a1a1a] w-60 shrink-0">
-      <div className="p-3 border-b border-border">
-        <Link to="/settings/accounts" className="btn-primary w-full text-center text-sm block">
-          Connect account
-        </Link>
-      </div>
+      {noAccounts && (
+        <div className="p-3 border-b border-border">
+          <Link to="/settings/accounts" className="btn-primary w-full text-center text-sm block">
+            Connect an account
+          </Link>
+        </div>
+      )}
       <ul className="flex-1 overflow-y-auto py-2 text-sm">
         {FOLDERS.map(folder => {
           const active = folder.id === activeFolderId;

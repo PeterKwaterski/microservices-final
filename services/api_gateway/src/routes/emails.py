@@ -4,6 +4,8 @@ from middleware.authentication import get_current_user
 from services.email_gateway import (
     request_draft_creation,
     request_draft_sending,
+    request_email_deletion,
+    request_empty_junk,
     retrieve_draft,
     retrieve_draft_by_thread,
     retrieve_draft_send_status,
@@ -12,11 +14,13 @@ from services.email_gateway import (
     retrieve_thread,
 )
 from schemas.emails import (
+    DeleteMessageResponse,
     DraftDetailResponse,
     DraftResponse,
     DraftSendOverrides,
     DraftSendStatusResponse,
     EmailListResponse,
+    EmptyFolderResponse,
     GenerateDraftRequest,
     SendDraftResponse,
     UserContext,
@@ -60,6 +64,24 @@ async def create_draft(
     current_user: UserContext = Depends(get_current_user),
 ):
     return await request_draft_creation(current_user, body)
+
+
+@protected.delete('/junk', response_model=EmptyFolderResponse)
+async def empty_junk_folder(
+    mailbox_email: str | None = None,
+    current_user: UserContext = Depends(get_current_user),
+):
+    """Move everything in Junk to the provider's Trash. Signed-in users only."""
+    return await request_empty_junk(current_user, mailbox_email)
+
+
+@protected.delete('/{email_id}', response_model=DeleteMessageResponse)
+async def delete_email(
+    email_id: str,
+    current_user: UserContext = Depends(get_current_user),
+):
+    """Move one message to the provider's Trash / Deleted Items. Signed-in users only."""
+    return await request_email_deletion(current_user, email_id)
 
 
 @protected.get('/drafts/by-thread', response_model=DraftDetailResponse)

@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI
+from observability import bootstrap_observability
 
 from config import (
     DELTA_SYNC_INTERVAL_SECONDS,
@@ -65,6 +66,7 @@ async def delta_sync_loop(stop_event: asyncio.Event) -> None:
 
 def create_app() -> FastAPI:
     app = FastAPI(lifespan=lifespan)
+    bootstrap_observability(app, default_service_name='email-sync')
     app.include_router(webhooks_router)
 
     @app.get('/health')

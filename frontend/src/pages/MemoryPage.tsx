@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { AppHeader } from "../components/AppHeader";
 import { useDeactivateFact, useMemoryCommand, useMemoryFacts } from "../hooks/useMemory";
 
 export function MemoryPage() {
@@ -22,12 +21,10 @@ export function MemoryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface-canvas text-white flex flex-col">
-      <AppHeader />
-      <main className="flex-1 p-6 max-w-3xl mx-auto w-full space-y-4">
+    <main className="flex-1 p-6 max-w-3xl mx-auto w-full space-y-4">
         <h1 className="text-lg font-semibold">Memory</h1>
         <p className="text-sm text-muted">
-          Facts learned by the assistant. Use natural language to correct or remove memories.
+          What the assistant remembers about you and your work. It uses this when sorting mail and writing replies.
         </p>
         <div className="rounded-lg border border-border bg-surface-elevated p-3 space-y-2">
           <textarea
@@ -42,21 +39,20 @@ export function MemoryPage() {
             disabled={command.isPending}
             onClick={() => void handleCommand()}
           >
-            Apply instruction
+            Update memory
           </button>
           {flash && <p className="text-xs text-muted">{flash}</p>}
         </div>
-        {facts.isLoading && <p className="text-sm text-muted">Loading facts…</p>}
-        <ul className="space-y-2">
+        {facts.isLoading && <p className="text-sm text-muted">Loading…</p>}
+        {!facts.isLoading && (facts.data?.items ?? []).length === 0 && (
+          <p className="text-sm text-muted">Nothing remembered yet.</p>
+        )}
+        <ul className="divide-y divide-border border-y border-border">
           {(facts.data?.items ?? []).map(fact => (
-            <li
-              key={fact.id}
-              className="rounded-lg border border-border bg-surface-elevated p-3 flex gap-3 justify-between"
-            >
+            <li key={fact.id} className="py-3 flex gap-3 justify-between">
               <div>
-                <span className="text-xs text-muted uppercase">{fact.fact_type}</span>
-                <p className="text-sm mt-1">{fact.summary}</p>
-                {fact.entity && <p className="text-xs text-muted mt-1">Entity: {fact.entity}</p>}
+                <p className="text-sm">{fact.summary}</p>
+                {fact.entity && <p className="text-xs text-muted mt-1">About {fact.entity}</p>}
               </div>
               <button
                 type="button"
@@ -69,7 +65,6 @@ export function MemoryPage() {
             </li>
           ))}
         </ul>
-      </main>
-    </div>
+    </main>
   );
 }

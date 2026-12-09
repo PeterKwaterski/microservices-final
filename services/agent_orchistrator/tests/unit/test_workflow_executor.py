@@ -55,3 +55,24 @@ async def test_execute_workflow_calls_tools_in_order():
         await execute_workflow(workflow, ctx)
     inv.assert_awaited_once()
     assert ctx.step_results['s1']['ok'] is True
+
+
+@pytest.mark.parametrize(
+    ('should_create', 'expression', 'expected'),
+    [
+        (True, 'steps.plan.should_create', True),
+        (False, 'steps.plan.should_create', False),
+        (True, 'steps.plan.should_create == true', True),
+        (True, 'steps.plan.should_create == True', True),
+        (False, 'steps.plan.should_create == true', False),
+    ],
+)
+def test_eval_when_boolean_gates(should_create, expression, expected):
+    # Compiled plans gate github.create_issue on the planner's should_create flag; the
+    # compiler may write the condition bare or as == true/True.
+    ctx = ExecutionContext(
+        caller=CallerContext(user_id='u1', email=None, authorization=None),
+        event={},
+        step_results={'plan': {'should_create': should_create}},
+    )
+    assert _eval_when(ctx, expression) is expected

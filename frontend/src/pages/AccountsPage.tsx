@@ -1,36 +1,67 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useAccounts, useConnectProvider, useDisconnectAccount } from "../hooks/useAccounts";
+import { BackfillProgress } from "../components/accounts/BackfillProgress";
 import { GithubRepoPicker } from "../components/accounts/GithubRepoPicker";
 import type { ProviderName } from "../types/accounts";
+import { CAPABILITY_LABELS, label } from "../lib/labels";
+import {
+  clampBackfillMaxMessages,
+  DEFAULT_BACKFILL_MAX_MESSAGES,
+  MAX_BACKFILL_MAX_MESSAGES,
+  MIN_BACKFILL_MAX_MESSAGES,
+  readBackfillMaxMessages,
+  saveBackfillMaxMessages,
+} from "../lib/backfillSettings";
 
 export function AccountsPage() {
-  const { data, isLoading, error, refetch } = useAccounts();
+  const { data, isLoading, error, refetch } = useAccounts({
+    refetchInterval: query =>
+      (query.state.data?.items ?? []).some(
+        a => a.status === "active" && !a.backfill_completed_at && !a.backfill_error,
+      )
+        ? 2000
+        : false,
+  });
   const connect = useConnectProvider();
   const disconnect = useDisconnectAccount();
   const [searchParams, setSearchParams] = useSearchParams();
   const [flash, setFlash] = useState<string | null>(null);
+  const [backfillMaxInput, setBackfillMaxInput] = useState(() => String(readBackfillMaxMessages()));
 
   useEffect(() => {
     const connected = searchParams.get("connected");
     const provider = searchParams.get("provider");
     const err = searchParams.get("error");
     if (connected) {
-      setFlash(`Connected ${connected}${provider ? ` (${provider})` : ""}. Backfill may still be running.`);
+      setFlash(provider === "github" ? `Connected ${connected}.` : `Connected ${connected}. Importing recent mail…`);
       void refetch();
       setSearchParams({}, { replace: true });
     } else if (err) {
-      setFlash(`Connection failed: ${err}`);
+      setFlash(`Couldn't connect: ${err}`);
       setSearchParams({}, { replace: true });
     }
   }, [searchParams, setSearchParams, refetch]);
 
+  function resolveBackfillMaxForConnect(): number {
+    const parsed = Number(backfillMaxInput);
+    if (!Number.isFinite(parsed)) {
+      const fallback = saveBackfillMaxMessages(DEFAULT_BACKFILL_MAX_MESSAGES);
+      setBackfillMaxInput(String(fallback));
+      return fallback;
+    }
+    const clamped = saveBackfillMaxMessages(Math.trunc(parsed));
+    setBackfillMaxInput(String(clamped));
+    return clamped;
+  }
+
   async function handleConnect(provider: ProviderName) {
     setFlash(null);
+    const backfillMaxMessages = resolveBackfillMaxForConnect();
     try {
-      await connect.mutateAsync(provider);
+      await connect.mutateAsync({ provider, backfillMaxMessages });
     } catch (e) {
-      setFlash(e instanceof Error ? e.message : "Could not start OAuth");
+      setFlash(e instanceof Error ? e.message : "Couldn't start connecting. Try again.");
     }
   }
 
@@ -41,68 +72,71 @@ export function AccountsPage() {
       await disconnect.mutateAsync(mailbox);
       setFlash(`Disconnected ${mailbox}`);
     } catch (e) {
-      setFlash(e instanceof Error ? e.message : "Disconnect failed");
+      setFlash(e instanceof Error ? e.message : "Couldn't disconnect. Try again.");
     }
   }
 
+  const accounts = data?.items ?? [];
+  const githubConnected = accounts.some(a => a.provider === "github" && a.status === "active");
+
   return (
-    <div className="min-h-screen bg-surface-canvas text-white">
-      <header className="h-12 flex items-center px-4 border-b border-border gap-4">
-        <Link to="/mail" className="text-sm text-muted hover:text-white">
-          ← Mail
-        </Link>
-        <h1 className="text-sm font-semibold">Connected accounts</h1>
-      </header>
-      <main className="max-w-2xl mx-auto p-6 space-y-6">
-        {flash && <p className="text-sm text-white/80 bg-surface-elevated border border-border rounded px-3 py-2">{flash}</p>}
-        <p className="text-sm text-muted">
-          Microsoft connect enables mail and Teams chat. Google enables mail. GitHub enables workflow issue
-          creation on repos you select below.
-        </p>
-        <div className="flex gap-3">
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={connect.isPending}
-            onClick={() => handleConnect("microsoft")}
-          >
-            Connect Microsoft (Mail + Teams)
+    <main className="flex-1 max-w-2xl mx-auto p-6 space-y-8 w-full">
+      <h1 className="text-lg font-semibold">Accounts</h1>
+      {flash && <p className="text-sm text-white/80">{flash}</p>}
+
+      <section className="space-y-3">
+        <div className="flex gap-2 flex-wrap">
+          <button type="button" className="btn-primary" disabled={connect.isPending} onClick={() => handleConnect("microsoft")}>
+            Connect Microsoft (mail, Teams)
           </button>
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={connect.isPending}
-            onClick={() => handleConnect("google")}
-          >
-            Connect Google
+          <button type="button" className="btn-primary" disabled={connect.isPending} onClick={() => handleConnect("google")}>
+            Connect Google (mail)
           </button>
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={connect.isPending}
-            onClick={() => handleConnect("github")}
-          >
-            Connect GitHub
+          <button type="button" className="btn-primary" disabled={connect.isPending} onClick={() => handleConnect("github")}>
+            Connect GitHub (issues)
           </button>
         </div>
-        {isLoading && <p className="text-sm text-muted">Loading accounts…</p>}
-        {error && <p className="text-sm text-red-400">Failed to load accounts</p>}
-        <ul className="space-y-3">
-          {(data?.items ?? []).map(account => (
-            <li
-              key={account.mailbox_email}
-              className="rounded-lg border border-border bg-surface-elevated p-4 flex justify-between gap-4 items-start"
-            >
-              <div>
-                <p className="font-medium">{account.mailbox_email}</p>
-                <p className="text-xs text-muted capitalize">
-                  {account.provider} · {account.status}
-                  {account.capabilities?.length ? ` · ${account.capabilities.join(", ")}` : ""}
-                  {account.backfill_completed_at ? " · sync ready" : " · backfill in progress"}
+        <label className="flex items-center gap-2 text-xs text-muted" htmlFor="backfill-max">
+          Import the latest
+          <input
+            id="backfill-max"
+            type="number"
+            min={MIN_BACKFILL_MAX_MESSAGES}
+            max={MAX_BACKFILL_MAX_MESSAGES}
+            value={backfillMaxInput}
+            onChange={e => setBackfillMaxInput(e.target.value)}
+            onBlur={() => {
+              const parsed = Number(backfillMaxInput);
+              if (!Number.isFinite(parsed)) {
+                setBackfillMaxInput(String(DEFAULT_BACKFILL_MAX_MESSAGES));
+                return;
+              }
+              setBackfillMaxInput(String(clampBackfillMaxMessages(Math.trunc(parsed))));
+            }}
+            className="h-8 w-20 rounded-md bg-surface-canvas border border-border text-sm text-white px-2"
+          />
+          messages when connecting a mailbox
+        </label>
+      </section>
+
+      <section>
+        {isLoading && <p className="text-sm text-muted">Loading…</p>}
+        {error && <p className="text-sm text-red-400">Couldn't load accounts.</p>}
+        {!isLoading && !error && accounts.length === 0 && (
+          <p className="text-sm text-muted">No accounts connected.</p>
+        )}
+        <ul className="divide-y divide-border border-y border-border">
+          {accounts.map(account => (
+            <li key={account.mailbox_email} className="py-3 flex justify-between gap-4 items-start">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium truncate">{account.mailbox_email}</p>
+                <p className="text-xs text-muted">
+                  {[label({ google: "Google", microsoft: "Microsoft", github: "GitHub" }, account.provider),
+                    ...(account.capabilities ?? []).map(c => label(CAPABILITY_LABELS, c))].join(" · ")}
+                  {account.status !== "active" && <span className="text-red-400"> · {account.status}</span>}
                 </p>
-                {account.backfill_error && (
-                  <p className="text-xs text-red-400 mt-1">{account.backfill_error}</p>
-                )}
+                <BackfillProgress account={account} />
+                {account.backfill_error && <p className="text-xs text-red-400 mt-2">{account.backfill_error}</p>}
               </div>
               <button
                 type="button"
@@ -115,11 +149,9 @@ export function AccountsPage() {
             </li>
           ))}
         </ul>
-        {!isLoading && (data?.items.length ?? 0) === 0 && (
-          <p className="text-sm text-muted">No mailboxes connected yet.</p>
-        )}
-        <GithubRepoPicker />
-      </main>
-    </div>
+      </section>
+
+      {githubConnected && <GithubRepoPicker />}
+    </main>
   );
 }

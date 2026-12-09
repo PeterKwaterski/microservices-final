@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { AppHeader } from "../components/AppHeader";
 import { useGateway } from "../api/GatewayContext";
+import { CATEGORY_LABELS } from "../lib/labels";
 
 export function TeamsPage() {
   const gateway = useGateway();
@@ -18,16 +18,17 @@ export function TeamsPage() {
   });
 
   return (
-    <div className="min-h-screen bg-surface-canvas text-white flex flex-col">
-      <AppHeader />
-      <main className="flex-1 flex min-h-0">
+    <main className="flex-1 flex min-h-0">
         <aside className="w-64 border-r border-border p-3 overflow-y-auto">
           <h2 className="text-sm font-semibold mb-2">Chats</h2>
           {chats.isLoading && <p className="text-xs text-muted">Loading…</p>}
+          {!chats.isLoading && (chats.data?.items ?? []).length === 0 && (
+            <p className="text-xs text-muted">No chats yet. Connect Microsoft on the Accounts page.</p>
+          )}
           <ul className="space-y-1">
             {(chats.data?.items ?? []).map(c => (
               <li key={c.chat_id} className="text-xs truncate text-muted">
-                {c.topic || c.chat_id}
+                {c.topic || "Untitled chat"}
               </li>
             ))}
           </ul>
@@ -39,7 +40,7 @@ export function TeamsPage() {
               value={filter}
               onChange={e => setFilter(e.target.value)}
             >
-              <option value="">All</option>
+              <option value="">All messages</option>
               <option value="needs_attention">Needs attention</option>
               <option value="draft_ready">Draft ready</option>
             </select>
@@ -49,14 +50,13 @@ export function TeamsPage() {
               <li key={m.message_id} className="p-4 hover:bg-surface-elevated/50">
                 <div className="flex justify-between text-xs text-muted mb-1">
                   <span>{m.from_address || "Unknown"}</span>
-                  <span>{m.agent_status}</span>
+                  {CATEGORY_LABELS[m.agent_status] && <span>{CATEGORY_LABELS[m.agent_status]}</span>}
                 </div>
                 <p className="text-sm line-clamp-3">{m.body_text}</p>
               </li>
             ))}
           </ul>
         </section>
-      </main>
-    </div>
+    </main>
   );
 }

@@ -1,12 +1,24 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryOptions,
+} from "@tanstack/react-query";
 import { useGateway } from "../api/GatewayContext";
+import type { ConnectionListResponse } from "../types/accounts";
 import type { ProviderName } from "../types/accounts";
 
-export function useAccounts() {
+type AccountsQueryOptions = Omit<
+  UseQueryOptions<ConnectionListResponse>,
+  "queryKey" | "queryFn"
+>;
+
+export function useAccounts(options: AccountsQueryOptions = {}) {
   const gateway = useGateway();
   return useQuery({
     queryKey: ["accounts"],
     queryFn: () => gateway.listAccounts(),
+    ...options,
   });
 }
 
@@ -19,9 +31,15 @@ export function useDisconnectAccount() {
   });
 }
 
+export type ConnectProviderInput = {
+  provider: ProviderName;
+  backfillMaxMessages: number;
+};
+
 export function useConnectProvider() {
   const gateway = useGateway();
   return useMutation({
-    mutationFn: (provider: ProviderName) => gateway.startProviderAuthorize(provider),
+    mutationFn: ({ provider, backfillMaxMessages }: ConnectProviderInput) =>
+      gateway.startProviderAuthorize(provider, backfillMaxMessages),
   });
 }

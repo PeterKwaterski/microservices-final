@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import os
 from datetime import UTC, datetime
 from email.message import EmailMessage
 from functools import partial
@@ -13,6 +14,8 @@ from config import GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 from providers.errors import ProviderAuthError, ProviderError, ProviderRateLimitError
 
 GMAIL_SCOPES = ['https://mail.google.com/']
+_gmail_timeout = os.getenv('GMAIL_REQUEST_TIMEOUT_SECONDS', '120')
+GMAIL_REQUEST_TIMEOUT_SECONDS = float(_gmail_timeout)
 
 
 def credentials(refresh_token: str, access_token: str | None) -> Credentials:
@@ -30,13 +33,32 @@ def credentials(refresh_token: str, access_token: str | None) -> Credentials:
 
 async def run_sync(func, *args, **kwargs):
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, partial(func, *args, **kwargs))
+    try:
+        return await asyncio.wait_for(
+            loop.run_in_executor(None, partial(func, *args, **kwargs)),
+            timeout=GMAIL_REQUEST_TIMEOUT_SECONDS,
+        )
+    except TimeoutError as exc:
+        raise ProviderError(
+            f'Gmail API request timed out after {GMAIL_REQUEST_TIMEOUT_SECONDS:.0f}s',
+            retryable=True,
+        ) from exc
 
 
 def map_http_error(error: HttpError) -> ProviderError:
     status = getattr(error.resp, 'status', None)
+    detail = str(error)
+    if status == 403 and (
+        'accessNotConfigured' in detail or 'Gmail API has not been used' in detail
+    ):
+        return ProviderError(
+            'Gmail API is not enabled for your Google Cloud project. '
+            'Enable the Gmail API in Google Cloud Console for the same project as your '
+            'OAuth client, wait a few minutes, then disconnect and reconnect this account.',
+            retryable=False,
+        )
     if status in {401, 403}:
-        return ProviderAuthError(str(error))
+        return ProviderAuthError(detail)
     if status == 429:
         return ProviderRateLimitError(str(error))
     return ProviderError(str(error))
@@ -88,6 +110,15 @@ class GmailClient:
 
         try:
             return await run_sync(_create)
+        except HttpError as e:
+            raise map_http_error(e) from e
+
+    async def trash_message(self, message_id: str) -> None:
+        def _trash() -> None:
+            self._service.users().messages().trash(userId='me', id=message_id).execute()
+
+        try:
+            await run_sync(_trash)
         except HttpError as e:
             raise map_http_error(e) from e
 
@@ -146,6 +177,27 @@ class GmailClient:
         except HttpError as e:
             raise map_http_error(e) from e
 
+    async def list_recent_message_ids(
+        self,
+        max_results: int,
+        page_token: str | None = None,
+    ) -> dict:
+        """List mailbox-wide messages, newest first (Gmail default order)."""
+
+        def _list() -> dict:
+            kwargs: dict = {
+                'userId': 'me',
+                'maxResults': min(max(max_results, 1), 500),
+            }
+            if page_token:
+                kwargs['pageToken'] = page_token
+            return self._service.users().messages().list(**kwargs).execute()
+
+        try:
+            return await run_sync(_list)
+        except HttpError as e:
+            raise map_http_error(e) from e
+
     async def get_message(self, message_id: str) -> dict:
         def get() -> dict:
             return (
@@ -157,23 +209,6 @@ class GmailClient:
 
         try:
             return await run_sync(get)
-        except HttpError as e:
-            raise map_http_error(e) from e
-
-    async def send_raw(self, raw_message: bytes) -> str:
-        encoded = base64.urlsafe_b64encode(raw_message).decode('ascii')
-
-        def send() -> str:
-            response = (
-                self._service.users()
-                .messages()
-                .send(userId='me', body={'raw': encoded})
-                .execute()
-            )
-            return response['id']
-
-        try:
-            return await run_sync(send)
         except HttpError as e:
             raise map_http_error(e) from e
 

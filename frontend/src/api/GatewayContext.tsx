@@ -12,9 +12,11 @@ export function GatewayProvider({ children }: { children: ReactNode }) {
     () =>
       createGatewayClient(async () => {
         if (!isAuthenticated) throw new Error("Not signed in");
-        return getAccessTokenSilently({
+        const token = await getAccessTokenSilently({
           authorizationParams: { audience: AUTH0_AUDIENCE },
         });
+        if (!token) throw new Error("No access token");
+        return token;
       }),
     [getAccessTokenSilently, isAuthenticated],
   );

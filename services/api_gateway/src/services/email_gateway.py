@@ -2,6 +2,8 @@ from fastapi import HTTPException
 
 from exceptions import UpstreamEmailError, code_status_map
 from schemas.emails import (
+    DeleteMessageResponse,
+    EmptyFolderResponse,
     DraftDetailResponse,
     DraftResponse,
     DraftSendOverrides,
@@ -15,6 +17,8 @@ from schemas.emails import (
 )
 from clients.email_clinet import (
     create_draft,
+    delete_email,
+    empty_junk,
     get_draft,
     get_draft_by_thread,
     get_draft_send_status,
@@ -116,5 +120,19 @@ async def request_draft_sending(
     headers = outbound_headers(user)
     try:
         return await send_draft(headers, draft_id, overrides)
+    except UpstreamEmailError as e:
+        raise HTTPException(status_code=get_fastapi_status(e.status_code), detail=e.message) from e
+
+
+async def request_email_deletion(user: UserContext, email_id: str) -> DeleteMessageResponse:
+    try:
+        return await delete_email(outbound_headers(user), email_id)
+    except UpstreamEmailError as e:
+        raise HTTPException(status_code=get_fastapi_status(e.status_code), detail=e.message) from e
+
+
+async def request_empty_junk(user: UserContext, mailbox_email: str | None = None) -> EmptyFolderResponse:
+    try:
+        return await empty_junk(outbound_headers(user), mailbox_email)
     except UpstreamEmailError as e:
         raise HTTPException(status_code=get_fastapi_status(e.status_code), detail=e.message) from e

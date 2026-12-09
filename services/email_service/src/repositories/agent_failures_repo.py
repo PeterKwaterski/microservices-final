@@ -87,9 +87,3 @@ async def resolve_failure(
     row.resolved_at = datetime.now(UTC)
     await session.flush()
     return row
-
-
-async def get_failure(session: AsyncSession, failure_id: UUID) -> AgentMailFailure | None:
-    stmt = select(AgentMailFailure).where(AgentMailFailure.id == failure_id)
-    result = await session.execute(stmt)
-    return result.scalar_one_or_none()

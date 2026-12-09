@@ -2,7 +2,6 @@ import logging
 from uuid import UUID
 
 from clients import email_client
-from clients.email_client import EmailClientError
 from middleware.internal_auth import CallerContext
 from schemas.emails import AgentFailureUpsertRequest
 
@@ -28,5 +27,5 @@ async def record_pipeline_failure(
                 error=error,
             ),
         )
-    except EmailClientError:
+    except Exception:  # never let failure bookkeeping crash the Kafka consumer
         logger.exception('failed to record agent failure email_id=%s', email_id)

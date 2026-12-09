@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { AppHeader } from "../components/AppHeader";
 import {
   useCreateMcpConnection,
   useCreateWorkflow,
@@ -11,6 +10,8 @@ import {
   useWorkflows,
 } from "../hooks/useWorkflows";
 import type { TriggerType, Workflow } from "../types/workflows";
+import { useEmails } from "../hooks/useEmails";
+import { TRIGGER_LABELS, label } from "../lib/labels";
 
 export function WorkflowsPage() {
   const workflows = useWorkflows();
@@ -21,6 +22,7 @@ export function WorkflowsPage() {
   const catalog = useMcpCatalog();
   const connections = useMcpConnections();
   const createMcp = useCreateMcpConnection();
+  const recentEmails = useEmails(null, null, null, 1);
 
   const [flash, setFlash] = useState<string | null>(null);
   const [draft, setDraft] = useState({
@@ -46,9 +48,9 @@ export function WorkflowsPage() {
         enabled: false,
       });
       setDraft({ name: "", instructions: "", trigger_type: "email_ingest", cron_expression: "0 8 * * *", priority: 50 });
-      setFlash("Workflow created and compiled.");
+      setFlash("Workflow created. Turn it on when you're ready.");
     } catch (e) {
-      setFlash(e instanceof Error ? e.message : "Create failed");
+      setFlash(e instanceof Error ? e.message : "Couldn't create the workflow.");
     }
   }
 
@@ -60,7 +62,7 @@ export function WorkflowsPage() {
         body: { enabled: !workflow.enabled },
       });
     } catch (e) {
-      setFlash(e instanceof Error ? e.message : "Update failed");
+      setFlash(e instanceof Error ? e.message : "Couldn't update the workflow.");
     }
   }
 
@@ -79,48 +81,38 @@ export function WorkflowsPage() {
         config,
         enabled: true,
       });
-      setFlash("MCP connection saved.");
+      setFlash("Connected.");
     } catch (e) {
-      setFlash(e instanceof Error ? e.message : "MCP connect failed");
+      setFlash(e instanceof Error ? e.message : "Couldn't connect.");
     }
   }
 
   return (
-    <div className="min-h-screen bg-surface-canvas text-white flex flex-col">
-      <AppHeader />
-      <main className="flex-1 p-6 max-w-4xl mx-auto w-full space-y-8">
+    <main className="flex-1 p-6 max-w-4xl mx-auto w-full space-y-8">
         <div>
-          <h1 className="text-lg font-semibold">Workflows & skills</h1>
+          <h1 className="text-lg font-semibold">Workflows</h1>
           <p className="text-sm text-muted mt-1">
-            Natural-language skills compile to steps using email tools and connected MCP servers.
+            Describe what should happen when something arrives, and the assistant does it.
           </p>
         </div>
         {flash && <p className="text-xs text-muted">{flash}</p>}
 
         <section className="space-y-3">
-          <h2 className="text-sm font-medium">Your workflows</h2>
           {workflows.isLoading && <p className="text-sm text-muted">Loading…</p>}
-          <ul className="space-y-2">
+          <ul className="divide-y divide-border border-y border-border">
             {(workflows.data?.items ?? []).map(w => (
-              <li
-                key={w.id}
-                className="rounded-lg border border-border bg-surface-elevated p-3 flex flex-wrap gap-3 items-start justify-between"
-              >
+              <li key={w.id} className="py-3 flex flex-wrap gap-3 items-start justify-between">
                 <div className="space-y-1 min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-medium text-sm">{w.name}</span>
-                    {w.is_system && (
-                      <span className="text-[10px] uppercase tracking-wide text-muted border border-border px-1 rounded">
-                        system
-                      </span>
-                    )}
                     <span className="text-xs text-muted">
-                      {w.trigger_type} · priority {w.priority}
+                      {label(TRIGGER_LABELS, w.trigger_type)}
+                      {w.is_system ? " · built in" : ""}
                     </span>
                   </div>
                   <p className="text-xs text-muted line-clamp-2">{w.instructions}</p>
                   {w.compile_error && (
-                    <p className="text-xs text-red-300">Compile error: {w.compile_error}</p>
+                    <p className="text-xs text-red-300">Couldn't turn these instructions into steps: {w.compile_error}</p>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2 items-center">
@@ -152,20 +144,27 @@ export function WorkflowsPage() {
                       })
                     }
                   >
-                    Test run
+                    Run now
                   </button>
                 </div>
               </li>
             ))}
           </ul>
-          <div className="flex gap-2 items-center">
-            <input
-              className="h-8 flex-1 max-w-xs px-2 rounded-md bg-surface-elevated border border-border text-xs"
-              placeholder="Email ID for ingest test runs"
+          <label className="flex gap-2 items-center text-xs text-muted">
+            Email-triggered workflows run against
+            <select
+              className="h-8 flex-1 max-w-sm px-2 rounded-md bg-surface-elevated border border-border text-xs text-white"
               value={testEmailId}
               onChange={e => setTestEmailId(e.target.value)}
-            />
-          </div>
+            >
+              <option value="">no email</option>
+              {(recentEmails.data?.items ?? []).slice(0, 15).map(e => (
+                <option key={e.email_id} value={e.email_id}>
+                  {e.subject || "(No subject)"}
+                </option>
+              ))}
+            </select>
+          </label>
         </section>
 
         <section className="rounded-lg border border-border bg-surface-elevated p-4 space-y-3">
@@ -183,80 +182,78 @@ export function WorkflowsPage() {
               setDraft(d => ({ ...d, trigger_type: e.target.value as TriggerType }))
             }
           >
-            <option value="email_ingest">On email ingest</option>
-            <option value="schedule">Scheduled</option>
-            <option value="manual">Manual only</option>
+            <option value="email_ingest">{TRIGGER_LABELS.email_ingest}</option>
+            <option value="teams_ingest">{TRIGGER_LABELS.teams_ingest}</option>
+            <option value="schedule">{TRIGGER_LABELS.schedule}</option>
+            <option value="manual">{TRIGGER_LABELS.manual}</option>
           </select>
           {draft.trigger_type === "schedule" && (
             <input
               className="w-full h-9 px-3 rounded-md bg-surface-canvas border border-border text-sm"
-              placeholder="Cron expression"
+              placeholder="Schedule as cron, e.g. 0 8 * * * for 8:00 daily"
               value={draft.cron_expression}
               onChange={e => setDraft(d => ({ ...d, cron_expression: e.target.value }))}
             />
           )}
           <textarea
             className="w-full min-h-28 px-3 py-2 rounded-md bg-surface-canvas border border-border text-sm"
-            placeholder="Instructions in natural language…"
+            placeholder="e.g. When an email asks to meet, draft a reply with two times that work."
             value={draft.instructions}
             onChange={e => setDraft(d => ({ ...d, instructions: e.target.value }))}
           />
           <button type="button" className="btn-ghost text-xs" disabled={create.isPending} onClick={() => void handleCreate()}>
-            Create & compile
+            Create workflow
           </button>
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-sm font-medium">MCP integrations</h2>
-          <div className="flex flex-wrap gap-2">
-            {(catalog.data ?? []).map(item => (
-              <span key={item.id} className="text-xs px-2 py-1 rounded border border-border">
-                {item.display_name}
-              </span>
-            ))}
-          </div>
-          <ul className="text-xs text-muted space-y-1">
-            {(connections.data ?? []).map(c => (
-              <li key={c.id}>
-                {c.display_name} ({c.catalog_id}) — {c.tool_manifest.length} tools
-              </li>
-            ))}
-          </ul>
+          <h2 className="text-sm font-medium">Connected tools</h2>
+          <p className="text-xs text-muted">Extra services the assistant can use in workflows.</p>
+          {(connections.data ?? []).length > 0 && (
+            <ul className="text-xs text-muted space-y-1">
+              {(connections.data ?? []).map(c => (
+                <li key={c.id}>
+                  {c.display_name} · {c.tool_manifest.length} actions
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="grid gap-2 sm:grid-cols-2">
             <select
               className="h-9 px-2 rounded-md bg-surface-elevated border border-border text-sm"
               value={mcpForm.catalog_id}
               onChange={e => setMcpForm(f => ({ ...f, catalog_id: e.target.value }))}
             >
-              <option value="github">GitHub</option>
-              <option value="slack">Slack</option>
-              <option value="custom_sse">Custom SSE</option>
+              {(catalog.data ?? []).filter(item => item.id !== "builtin_email").map(item => (
+                <option key={item.id} value={item.id}>
+                  {item.display_name}
+                </option>
+              ))}
             </select>
             <input
               className="h-9 px-3 rounded-md bg-surface-elevated border border-border text-sm"
-              placeholder="Display name"
+              placeholder="Name"
               value={mcpForm.display_name}
               onChange={e => setMcpForm(f => ({ ...f, display_name: e.target.value }))}
             />
             <input
               className="h-9 px-3 rounded-md bg-surface-elevated border border-border text-sm sm:col-span-2"
-              placeholder="SSE URL (optional if set in server env)"
+              placeholder="Server URL"
               value={mcpForm.endpoint_url}
               onChange={e => setMcpForm(f => ({ ...f, endpoint_url: e.target.value }))}
             />
             <input
               className="h-9 px-3 rounded-md bg-surface-elevated border border-border text-sm sm:col-span-2"
-              placeholder="API / bot token"
+              placeholder="Access token"
               type="password"
               value={mcpForm.api_token}
               onChange={e => setMcpForm(f => ({ ...f, api_token: e.target.value }))}
             />
           </div>
           <button type="button" className="btn-ghost text-xs" onClick={() => void handleMcpConnect()}>
-            Connect MCP
+            Connect
           </button>
         </section>
-      </main>
-    </div>
+    </main>
   );
 }

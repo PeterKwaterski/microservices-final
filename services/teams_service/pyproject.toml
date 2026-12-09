@@ -11,8 +11,24 @@ dependencies = [
     "python-dotenv>=1.2.4",
     "sqlalchemy[asyncio]>=2.1.9",
     "uvicorn>=0.34.0",
+    "observability>=0.1.0",
+]
+
+[tool.uv.sources]
+observability = { path = "../../packages/observability" }
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.17.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = [
+    "unit: isolated unit tests",
+    "integration: HTTP route tests against the local app",
+]

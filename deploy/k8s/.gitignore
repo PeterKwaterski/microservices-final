@@ -1,0 +1,4 @@
+**/secrets.env
+**/app-host.env
+# temporary render dirs created by scripts/k8s/deploy.sh
+.render.*/

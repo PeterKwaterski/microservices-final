@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from config import GOOGLE_PUBSUB_TOPIC
 from providers.base import TokenUpdate
 from providers.google.client import GmailClient, build_mime_message
-from providers.google.mapper import gmail_message_to_ingested
+from providers.google.mapper import gmail_message_to_ingested, infer_gmail_folder_name
 from providers.types import (
     IngestedMessage,
     LiveSyncRegistration,
@@ -85,11 +85,32 @@ class GoogleMailProvider:
         client = GmailClient.from_tokens(refresh_token, access_token)
         client = await self.apply_token_refresh(client, on_token_update)
 
+        if max_messages is not None:
+            remaining = max_messages
+            page_token: str | None = None
+            while remaining > 0:
+                listing = await client.list_recent_message_ids(remaining, page_token)
+                batch = listing.get('messages', []) or []
+                if not batch:
+                    return
+                for item in batch:
+                    message_id = item['id']
+                    resource = await client.get_message(message_id)
+                    folder = await _folder_for_message(client, resource)
+                    yield gmail_message_to_ingested(resource, folder=folder)
+                    remaining -= 1
+                    if remaining <= 0:
+                        return
+                page_token = listing.get('nextPageToken')
+                if not page_token:
+                    return
+            return
+
         seen_message_ids: set[str] = set()
         count = 0
         labels = await client.list_labels()
         for label_id, label_name in labels:
-            page_token: str | None = None
+            page_token = None
             while True:
                 listing = await client.list_message_ids(label_id, page_token)
                 for item in listing.get('messages', []) or []:
@@ -100,8 +121,6 @@ class GoogleMailProvider:
                     resource = await client.get_message(message_id)
                     yield gmail_message_to_ingested(resource, folder=label_name)
                     count += 1
-                    if max_messages is not None and count >= max_messages:
-                        return
                 page_token = listing.get('nextPageToken')
                 if not page_token:
                     break
@@ -170,6 +189,20 @@ class GoogleMailProvider:
             remove_label_ids=remove_label_ids,
         )
         return MoveMessageResult(folder=target_folder_name)
+
+    async def trash_message(
+        self,
+        *,
+        refresh_token: str,
+        access_token: str | None,
+        access_token_expires_at: datetime | None,
+        on_token_update: TokenUpdate,
+        provider_message_id: str,
+    ) -> None:
+        del access_token_expires_at
+        client = GmailClient.from_tokens(refresh_token, access_token)
+        client = await self.apply_token_refresh(client, on_token_update)
+        await client.trash_message(provider_message_id)
 
     async def register_live_sync(
         self,
@@ -265,7 +298,9 @@ class GoogleMailProvider:
         client = GmailClient.from_tokens(refresh_token, access_token)
         client = await self.apply_token_refresh(client, on_token_update)
         resource = await client.get_message(message_id)
-        return gmail_message_to_ingested(resource, folder=folder or 'INBOX')
+        return gmail_message_to_ingested(
+            resource, folder=folder or await _folder_for_message(client, resource)
+        )
 
     async def catch_up_mailbox(
         self,
@@ -308,3 +343,13 @@ class GoogleMailProvider:
         client = GmailClient.from_tokens(refresh_token, access_token)
         client = await self.apply_token_refresh(client, on_token_update)
         await client.stop_mailbox_watch()
+
+
+async def _folder_for_message(client: GmailClient, resource: dict) -> str:
+    """Folder for a fetched Gmail message, honouring the agent's Junk/Review labels.
+    User labels have opaque ids (Label_123), so names are looked up only when present."""
+    label_ids = resource.get('labelIds', []) or []
+    label_names: dict[str, str] | None = None
+    if any(label_id.startswith('Label_') for label_id in label_ids):
+        label_names = dict(await client.list_labels())
+    return infer_gmail_folder_name(label_ids, label_names)

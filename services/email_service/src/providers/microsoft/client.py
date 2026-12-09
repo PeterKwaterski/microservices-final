@@ -162,12 +162,27 @@ class GraphClient:
             raise ProviderError(f'Failed to create mail folder {display_name}')
         return folder_id
 
+    async def deleted_items_folder_id(self) -> str | None:
+        data = await self.request('GET', '/me/mailFolders/deleteditems')
+        return data.get('id') if isinstance(data, dict) else None
+
     async def move_message_to_folder(self, message_id: str, destination_folder_id: str) -> None:
         await self.request(
             'POST',
             f'/me/messages/{message_id}/move',
             json={'destinationId': destination_folder_id},
         )
+
+    async def list_recent_messages(self, *, top: int, url: str | None = None) -> dict:
+        if url:
+            data = await self.request('GET', url)
+            return data if isinstance(data, dict) else {}
+        data = await self.request(
+            'GET',
+            '/me/messages',
+            params={'$top': str(min(max(top, 1), 500)), '$orderby': 'receivedDateTime desc'},
+        )
+        return data if isinstance(data, dict) else {}
 
     async def list_recent_sent_messages(self, *, top: int = 5) -> list[dict]:
         data = await self.request(

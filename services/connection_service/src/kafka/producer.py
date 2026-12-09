@@ -32,6 +32,7 @@ async def publish_connection_changed(
     provider: str,
     capabilities: list[str],
     event: str = 'linked',
+    backfill_max_messages: int | None = None,
 ) -> None:
     payload = {
         'event_version': 2,
@@ -42,6 +43,8 @@ async def publish_connection_changed(
         'provider': provider,
         'capabilities': capabilities,
     }
+    if backfill_max_messages is not None:
+        payload['backfill_max_messages'] = backfill_max_messages
     try:
         producer = await get_producer()
         await producer.send_and_wait(

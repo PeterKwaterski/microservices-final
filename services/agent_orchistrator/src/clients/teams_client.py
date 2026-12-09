@@ -3,10 +3,8 @@ from uuid import UUID
 import httpx2
 from pydantic import BaseModel
 
-from config import TIMEOUT
+from config import TEAMS_SERVICE_URL, TIMEOUT
 from middleware.internal_auth import CallerContext
-
-TEAMS_SERVICE_URL = __import__('os').getenv('TEAMS_SERVICE_URL', 'http://localhost:8005')
 
 
 class TeamsClientError(Exception):
@@ -38,6 +36,19 @@ async def get_message(caller: CallerContext, message_id: UUID) -> TeamsMessage:
             raise TeamsClientError(r.text, r.status_code)
         data = r.json()
         return TeamsMessage.model_validate(data)
+
+
+async def list_chat_messages(caller: CallerContext, chat_id: str, limit: int = 20) -> list[dict]:
+    """Most recent messages in a chat, oldest first."""
+    async with httpx2.AsyncClient(base_url=TEAMS_SERVICE_URL, timeout=float(TIMEOUT or 30)) as client:
+        r = await client.get(
+            '/teams/messages',
+            params={'page': 1, 'page_size': limit, 'chat_id': chat_id},
+            headers=headers(caller),
+        )
+        if r.status_code >= 400:
+            raise TeamsClientError(r.text, r.status_code)
+        return list(reversed(r.json().get('items', [])))
 
 
 async def set_agent_status(caller: CallerContext, message_id: UUID, status: str) -> None:

@@ -44,16 +44,6 @@ async def list_messages(token: str, chat_id: str, top: int = 50) -> list[dict]:
         return r.json().get('value', [])
 
 
-async def send_message(token: str, chat_id: str, body: str) -> None:
-    async with httpx2.AsyncClient(timeout=60.0) as client:
-        r = await client.post(
-            f'{GRAPH}/me/chats/{chat_id}/messages',
-            headers={'Authorization': f'Bearer {token}'},
-            json={'body': {'content': body}},
-        )
-        r.raise_for_status()
-
-
 async def create_chat_subscription(token: str, notification_url: str, client_state: str) -> dict:
     expiration = (datetime.now(UTC) + timedelta(hours=48)).strftime('%Y-%m-%dT%H:%M:%S.0000000Z')
     payload = {

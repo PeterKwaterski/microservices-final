@@ -1,6 +1,6 @@
 FROM python:3.14-slim
 
-WORKDIR /app
+WORKDIR /app/services/api_gateway
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
@@ -8,13 +8,14 @@ RUN apt-get update \
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-COPY pyproject.toml uv.lock ./
+COPY packages/observability /app/packages/observability
+COPY services/api_gateway/pyproject.toml services/api_gateway/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-COPY src ./src
+COPY services/api_gateway/src ./src
 
-ENV = PYTHONPATH=/app/src
-ENV PATH="/app/.venv/bin:$PATH"
+ENV PYTHONPATH=/app/services/api_gateway/src
+ENV PATH="/app/services/api_gateway/.venv/bin:$PATH"
 
 EXPOSE 8000
 

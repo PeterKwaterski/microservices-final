@@ -71,19 +71,32 @@ def sign_state(payload: dict) -> str:
     return base64.urlsafe_b64encode(body + b'.' + signature).decode('ascii')
 
 
-def create_oauth_state(user_id: str, provider: Provider) -> str:
+def create_oauth_state(
+    user_id: str,
+    provider: Provider,
+    *,
+    backfill_max_messages: int | None = None,
+) -> str:
     payload = {
         'user_id': user_id,
         'provider': provider,
         'nonce': secrets.token_urlsafe(16),
     }
+    if backfill_max_messages is not None:
+        payload['backfill_max_messages'] = backfill_max_messages
     return sign_state(payload)
 
 
 def parse_oauth_state(state: str) -> dict:
     secret = state_secret()
     raw = base64.urlsafe_b64decode(state.encode('ascii'))
-    body, signature = raw.rsplit(b'.', 1)
+    sep = raw.find(b'.')
+    if sep < 0:
+        raise ValueError('Invalid OAuth state format')
+    body = raw[:sep]
+    signature = raw[sep + 1 :]
+    if len(signature) != hashlib.sha256().digest_size:
+        raise ValueError('Invalid OAuth state format')
     expected = hmac.new(secret.encode('utf-8'), body, hashlib.sha256).digest()
     if not hmac.compare_digest(signature, expected):
         raise ValueError('Invalid OAuth state signature')

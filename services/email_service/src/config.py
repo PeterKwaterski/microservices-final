@@ -9,7 +9,9 @@ ASYNC_DB_URL = f'postgresql+asyncpg://{DATABASE_URL}'
 AGENT_ORCHESTRATOR_URL = os.getenv('AGENT_ORCHESTRATOR_URL')
 CONNECTION_SERVICE_URL = os.getenv('CONNECTION_SERVICE_URL', 'http://localhost:8004')
 INTERNAL_SERVICE_SECRET = os.getenv('INTERNAL_SERVICE_SECRET', '')
-TIMEOUT = os.getenv('TIMEOUT')
+# Held only by the API gateway: proves a destructive request came from a signed-in user,
+# never from the agent (which calls this service directly and does not have it).
+USER_ACTION_SECRET = os.getenv('USER_ACTION_SECRET', '')
 _draft_gen = os.getenv('DRAFT_GENERATION_TIMEOUT', os.getenv('TIMEOUT', '120'))
 DRAFT_GENERATION_TIMEOUT = float(_draft_gen) if _draft_gen else 120.0
 
@@ -50,6 +52,10 @@ KAFKA_SEND_CONSUMER_GROUP = os.getenv('KAFKA_SEND_CONSUMER_GROUP', 'email-sync-s
 
 WEBHOOK_PUBLIC_BASE_URL = os.getenv('WEBHOOK_PUBLIC_BASE_URL', 'http://localhost:8001')
 GOOGLE_PUBSUB_TOPIC = os.getenv('GOOGLE_PUBSUB_TOPIC')
+# Pub/Sub push authentication: when set, every Gmail push must carry a Google-signed ID token
+# with this audience (and, if given, from this service account).
+GOOGLE_PUBSUB_PUSH_AUDIENCE = os.getenv('GOOGLE_PUBSUB_PUSH_AUDIENCE', '')
+GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT = os.getenv('GOOGLE_PUBSUB_PUSH_SERVICE_ACCOUNT', '')
 
 WORKER_HOST = os.getenv('WORKER_HOST', '0.0.0.0')
 _worker_port = os.getenv('WORKER_PORT', '8001')

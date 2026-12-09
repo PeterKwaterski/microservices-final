@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,7 +27,3 @@ async def enqueue_draft_send(
             overrides=overrides,
         ),
     )
-
-
-def utcnow() -> datetime:
-    return datetime.now(UTC)

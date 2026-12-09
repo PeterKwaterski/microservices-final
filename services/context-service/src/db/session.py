@@ -7,7 +7,7 @@ engine = create_async_engine(
     ASYNC_DB_URL,
     echo=False,
     pool_recycle=3600,
-    connect_args={'connect_timeout': 10},
+    connect_args={'timeout': 10},
     pool_pre_ping=True,
 )
 async_session_factory = async_sessionmaker(

@@ -1,6 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from repositories import mcp_repo
+from services.tools.github_tools import GITHUB_TOOL_DESCRIPTIONS
 
 
 async def resolved_tool_catalog(session: AsyncSession, user_id: str) -> list[dict[str, str]]:
@@ -16,6 +17,10 @@ async def resolved_tool_catalog(session: AsyncSession, user_id: str) -> list[dic
                             'description': str(tool.get('description') or ''),
                         }
                     )
+    tools.extend(
+        {'name': name, 'description': description}
+        for name, description in GITHUB_TOOL_DESCRIPTIONS.items()
+    )
     connections = await mcp_repo.list_user_connections(session, user_id)
     for conn in connections:
         if not conn.enabled:

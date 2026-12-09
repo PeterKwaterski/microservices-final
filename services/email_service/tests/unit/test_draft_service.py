@@ -8,10 +8,9 @@ from schemas.emails import (
     DraftResponse,
     GeneratedDraftContent,
     GenerateDraftRequest,
-    SendDraftResponse,
 )
 from services.draft_service import create_draft, send_draft
-from tests.constants import SAMPLE_DRAFT_ID, SAMPLE_EMAIL_ID, SAMPLE_MESSAGE_ID, SAMPLE_THREAD_ID, USER_ID
+from tests.constants import SAMPLE_DRAFT_ID, SAMPLE_EMAIL_ID, USER_ID
 
 
 pytestmark = pytest.mark.unit

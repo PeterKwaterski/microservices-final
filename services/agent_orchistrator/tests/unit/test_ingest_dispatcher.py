@@ -18,22 +18,23 @@ EVENT = {
 
 @pytest.mark.asyncio
 async def test_backfill_read_skips_before_db():
-    with patch('services.ingest_dispatcher._ensure_engine') as ensure:
+    with patch('services.ingest_dispatcher.get_async_session_factory') as factory_get:
         await dispatch_ingest_workflows({**EVENT, 'source': 'backfill', 'read': True})
-    ensure.assert_not_called()
+    factory_get.assert_not_called()
 
 
 @pytest.mark.asyncio
 async def test_runs_enabled_workflows():
     wf1 = MagicMock(id='w1', compiled_steps={'version': 1, 'steps': []})
-    with patch('services.ingest_dispatcher._ensure_engine'), patch(
-        'services.ingest_dispatcher.async_session_factory'
-    ) as factory:
-        session = AsyncMock()
-        session.commit = AsyncMock()
-        cm = AsyncMock()
-        cm.__aenter__.return_value = session
-        factory.return_value = cm
+    session = AsyncMock()
+    session.commit = AsyncMock()
+    cm = AsyncMock()
+    cm.__aenter__.return_value = session
+    factory = MagicMock(return_value=cm)
+    with patch(
+        'services.ingest_dispatcher.get_async_session_factory',
+        return_value=factory,
+    ):
         with patch(
             'services.ingest_dispatcher.ensure_system_workflows',
             new=AsyncMock(),

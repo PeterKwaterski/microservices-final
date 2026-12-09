@@ -1,6 +1,6 @@
 FROM python:3.14-slim
 
-WORKDIR /app
+WORKDIR /app/services/context-service
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
@@ -8,13 +8,14 @@ RUN apt-get update \
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-COPY pyproject.toml ./
-RUN uv sync --no-dev --no-install-project
+COPY packages/observability /app/packages/observability
+COPY services/context-service/pyproject.toml services/context-service/uv.lock* ./
+RUN uv sync --frozen --no-dev --no-install-project 2>/dev/null || uv sync --no-dev --no-install-project
 
-COPY src ./src
+COPY services/context-service/src ./src
 
-ENV PYTHONPATH=/app/src
-ENV PATH="/app/.venv/bin:$PATH"
+ENV PYTHONPATH=/app/services/context-service/src
+ENV PATH="/app/services/context-service/.venv/bin:$PATH"
 
 EXPOSE 8003
 

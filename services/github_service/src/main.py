@@ -1,14 +1,15 @@
 import asyncio
 import hashlib
 import hmac
+import contextlib
 import json
 import logging
-import contextlib
 from contextlib import asynccontextmanager
-from typing import Any
 
 import httpx2
+from aiokafka import AIOKafkaProducer
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from observability import bootstrap_observability
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +18,7 @@ from clients.connection_broker import fetch_tokens, list_granted_repos, list_use
 from config import GITHUB_WEBHOOK_SECRET, KAFKA_BOOTSTRAP_SERVERS, KAFKA_TOPIC_ISSUE_INGESTED
 from db.session import get_db, init_db
 from worker.poll_issues import run_poll_loop
+from routes.user_data import router as user_data_router
 
 logger = logging.getLogger(__name__)
 _poll_stop = asyncio.Event()
@@ -34,11 +36,11 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(user_data_router)
+bootstrap_observability(app, default_service_name='github-service')
 
 
 async def _kafka_issue_event(event: dict) -> None:
-    from aiokafka import AIOKafkaProducer
-
     producer = AIOKafkaProducer(bootstrap_servers=KAFKA_BOOTSTRAP_SERVERS)
     await producer.start()
     try:
@@ -68,6 +70,24 @@ async def create_issue(
     grants = await list_granted_repos(x_user_id)
     if not any(g['owner'] == body.owner and g['repo'] == body.repo for g in grants):
         raise HTTPException(status_code=403, detail='Repo not granted')
+    if body.source_channel and body.source_id:
+        # Idempotent per source message: a retried or replayed event must not open a second issue.
+        existing = await session.execute(
+            text(
+                'SELECT owner, repo, issue_number FROM github_issue_links '
+                'WHERE user_id = :uid AND source_channel = :ch AND source_id = :sid LIMIT 1'
+            ),
+            {'uid': x_user_id, 'ch': body.source_channel, 'sid': body.source_id},
+        )
+        link = existing.mappings().first()
+        if link is not None:
+            return {
+                'owner': link['owner'],
+                'repo': link['repo'],
+                'number': link['issue_number'],
+                'url': f"https://github.com/{link['owner']}/{link['repo']}/issues/{link['issue_number']}",
+                'duplicate': True,
+            }
     bundle = await fetch_tokens(x_user_id)
     token = bundle.access_token or bundle.refresh_token
     async with httpx2.AsyncClient(timeout=60.0) as client:
@@ -116,6 +136,12 @@ async def create_issue(
     return {'owner': body.owner, 'repo': body.repo, 'number': issue['number'], 'url': issue.get('html_url')}
 
 
+@app.get('/github/repos/granted')
+async def granted_repos(x_user_id: str = Header(..., alias='X-User-Id')):
+    """Repos the user allowed the assistant to use (the agent picks issue targets from these)."""
+    return {'items': await list_granted_repos(x_user_id)}
+
+
 @app.get('/github/issues')
 async def list_issues(
     x_user_id: str = Header(..., alias='X-User-Id'),
@@ -134,7 +160,7 @@ async def list_issues(
 async def stats(x_user_id: str = Header(..., alias='X-User-Id'), session: AsyncSession = Depends(get_db)):
     result = await session.execute(
         text(
-            "SELECT state, COUNT(*) FROM github_issues WHERE user_id = :uid GROUP BY state"
+            'SELECT state, COUNT(*) FROM github_issues WHERE user_id = :uid GROUP BY state'
         ),
         {'uid': x_user_id},
     )
@@ -186,9 +212,10 @@ async def github_webhook(
     session: AsyncSession = Depends(get_db),
 ):
     raw = await request.body()
-    if GITHUB_WEBHOOK_SECRET and x_hub_signature_256:
+    if GITHUB_WEBHOOK_SECRET:
+        # With a secret configured every delivery must be signed; unsigned requests are forgeries.
         sig = 'sha256=' + hmac.new(GITHUB_WEBHOOK_SECRET.encode(), raw, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(sig, x_hub_signature_256):
+        if not x_hub_signature_256 or not hmac.compare_digest(sig, x_hub_signature_256):
             raise HTTPException(status_code=401, detail='bad signature')
     payload = json.loads(raw)
     action = payload.get('action')
