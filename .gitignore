@@ -225,3 +225,4 @@ requirements/
 
 # Screenshots are generated locally (e2e screenshot specs) for the presentation; not committed.
 docs/screenshots/
+deliverables/report-images/

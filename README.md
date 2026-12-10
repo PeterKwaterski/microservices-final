@@ -1,11 +1,10 @@
 # Workplace Assistant
 
-A proactive, cross-platform workplace assistant built as a set of microservices. It pulls
-messages from Gmail, Outlook, Microsoft Teams and GitHub, uses an LLM agent to
-classify them, draft replies and write a daily briefing, keeps long-term memory about
-the people and projects you work with, and lets you define your own workflows using natural-language that run when events arrive.
-
-Built for the MSOE Microservices final project.
+A workplace assistant built as microservices. It pulls
+messages from Gmail, Outlook, Microsoft Teams and GitHub, uses an LLM agent to classify them,
+draft replies, open GitHub issues when someone asks for one, and write a daily briefing. It keeps
+long-term memory about the people and projects you work with, and runs workflows you write in
+plain English whenever new mail, Teams messages or GitHub issues arrive.
 
 **Live deployment:** https://168.144.14.70.nip.io (log in with Auth0) ·
 API health: https://168.144.14.70.nip.io/api/emails/health
@@ -13,12 +12,24 @@ API health: https://168.144.14.70.nip.io/api/emails/health
 | | |
 |---|---|
 | Frontend | React + Bun SPA, Auth0 login |
-| Services | 9 FastAPI services (Python 3.14), one Postgres per service |
+| Services | 9 FastAPI services (Python 3.14) in 6 domains, one Postgres database per domain |
 | Messaging | Kafka API (Redpanda), transactional outbox pattern |
 | AI | OpenAI `gpt-4.1-mini` (classification, drafting, briefings, workflow compilation), `text-embedding-3-small` + pgvector for memory |
 | Agent | tool registry + MCP client (GitHub / Slack / custom SSE servers) |
 | Observability | Prometheus, Grafana, Jaeger, OpenTelemetry Collector |
 | Deployment | Docker Compose (local), Kubernetes on DigitalOcean (cloud) |
+
+## What it does
+
+| Feature | Summary |
+|---|---|
+| Unified inbox | Mail from every connected Gmail or Outlook account; the agent sorts new mail into Review, Needs attention and Junk |
+| Reply assistant | Drafts a reply from the thread and memory; you edit and send |
+| GitHub issues | When an email or Teams message asks for an issue, opens it in the repo the conversation is about (only repos you selected), once per message |
+| Memory and briefing | Durable facts about people and projects, used in later prompts and editable in plain English; a daily briefing across mail, Teams and GitHub |
+| Workflows and MCP | Built-in workflows plus your own, written in plain English and compiled to tool steps; MCP servers add tools |
+| Delete and Empty Junk | Moves mail to the provider's Trash / Deleted Items; only a signed-in user can delete, never the agent |
+| Admin | Per-endpoint usage statistics for every service, and "Reset my data" for demo resets |
 
 ---
 
@@ -95,10 +106,10 @@ Stop with `./scripts/deploy-full-stack.sh --down`.
 
 ## Deploying to the cloud (Kubernetes)
 
-Live at **https://168.144.14.70.nip.io** (the frontend at `/`, the gateway at `/api`,
+Live at https://168.144.14.70.nip.io (the frontend at `/`, the gateway at `/api`,
 provider webhooks at `/webhooks/*`).
 
-The stack runs on **DigitalOcean Kubernetes (DOKS)**: an autoscaling node pool of
+The stack runs on DigitalOcean Kubernetes (DOKS): an autoscaling node pool of
 `s-2vcpu-4gb` nodes (2–3), ingress-nginx with a Let's Encrypt certificate, block-storage
 volumes for the databases, and HorizontalPodAutoscalers on the gateway, email API and
 connection service. Manifests are plain Kustomize (`deploy/k8s/base`) with a small
@@ -119,14 +130,14 @@ Full instructions, costs and OAuth redirect changes: [`deploy/k8s/README.md`](de
 
 All endpoints go through the gateway (`http://localhost:8080` locally, `https://<host>/api`
 in the cloud). Interactive docs: `/docs`. Every route except health, OAuth callbacks and
-the cron hook requires an **Auth0 access token**: `Authorization: Bearer <token>`.
+the cron hook requires an Auth0 access token: `Authorization: Bearer <token>`.
 
 ### Access control
 
 | Layer | Mechanism |
 |---|---|
 | Public API | Auth0 RS256 JWT, validated against the tenant JWKS (audience + issuer checked) |
-| Admin API | JWT **plus** the `admin:statistics` permission (Auth0 RBAC); 403 otherwise |
+| Admin API | JWT plus the `admin:statistics` permission (Auth0 RBAC); 403 otherwise |
 | Cron hook | `Authorization: Bearer $CRON_SECRET` |
 | Service-to-service | `X-Internal-Secret` for token vault routes; user identity forwarded by the gateway |
 | Webhooks | GitHub HMAC signature, Graph `clientState`, Pub/Sub push |
@@ -139,7 +150,7 @@ the cron hook requires an **Auth0 access token**: `Authorization: Bearer <token>
 | GET | `/emails/{id}` · `/emails/{id}/thread` | Message / full thread |
 | DELETE | `/emails/{id}` | Move a message to the provider's Trash / Deleted Items (signed-in users only; agents can't) |
 | DELETE | `/emails/junk?mailbox_email=` | Empty Junk: move everything in it to Trash |
-| POST | `/emails/drafts` | **Generate an AI reply** for a thread (`{"thread_id": ...}`) |
+| POST | `/emails/drafts` | Draft an AI reply for a thread (`{"thread_id": ...}`) |
 | GET | `/emails/drafts/{id}` · `/emails/drafts/by-thread?thread_id=` | Read a draft |
 | POST | `/emails/drafts/{id}/send` | Queue a draft for sending (optional edits in body) |
 | GET | `/emails/drafts/{id}/send-status` | `idle` / `queued` / `sent` / `failed` |
@@ -164,7 +175,7 @@ API=http://localhost:8080
 # find a message in the review folder (the agent already classified it as draft_ready)
 curl -s -H "Authorization: Bearer $TOKEN" "$API/emails/?folder_semantic=review&page_size=1"
 
-# generate a reply for its thread
+# draft a reply for its thread
 curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
      -d '{"thread_id":"<thread_id>"}' "$API/emails/drafts"
 # -> {"draft_id":"...","status":"created"}
@@ -201,7 +212,7 @@ Every service exports `<service>_http_requests_total` and
 gateway turns PromQL results into this per-endpoint report for all 9 services. Without the
 `admin:statistics` permission the endpoint returns `403`.
 
-The frontend's **Admin** tab (`/admin`) renders this report: per-service totals and a
+The frontend's Admin tab (`/admin`) renders this report: per-service totals and a
 per-endpoint table, refreshed every 30 s. The tab only appears for accounts whose Auth0 token
 carries `admin:statistics` (Auth0 → APIs → enable RBAC and "Add Permissions in the Access
 Token", then assign the permission to the user).
@@ -225,18 +236,20 @@ and runs them whenever a matching event arrives on Kafka.
 | What | Command |
 |---|---|
 | Unit + integration tests (all services) | `./scripts/run-service-tests.sh` |
+| Frontend typecheck | `cd frontend && bun run typecheck` |
 | End-to-end (Playwright, real Auth0 login) | `cd e2e && npx playwright test` (`E2E_RUN_SLOW=1` adds LLM tests) |
 | Observability smoke test | `./scripts/run-observability-integration.sh` |
 | Load test | `uv run scripts/loadtest/loadtest.py --base-url <gateway> --token-file e2e/.auth/token.json` |
 
-CI (`.github/workflows/test.yml`) runs the service tests and an observability smoke test
-on every push. The load tester ramps concurrent users (1 → 100), records p50/p95/p99
+There are 289 pytest tests across the services and the shared observability package, and 15
+Playwright end-to-end tests. CI (`.github/workflows/test.yml`) runs the service tests, a
+frontend typecheck and an observability smoke test on every push. The load tester ramps concurrent users (1 → 100), records p50/p95/p99
 latency, throughput and errors per level, and writes CSVs to `docs/perf/`.
 
 ### Load-test results (cloud deployment)
 
 Authenticated `GET /accounts` and `GET /emails/` through the public TLS ingress, 20 s per
-level, 0 errors in 17k+ requests. Run 1 pins the gateway, email API and connection service
+level, 0 errors in 17,441 requests. Run 1 pins the gateway, email API and connection service
 to one pod each; run 2 lets the HPAs scale them and the node pool grow from 2 to 3 nodes.
 
 | Users | 1 replica: req/s | p50 | p95 | Autoscaled: req/s | p50 | p95 |
@@ -249,8 +262,20 @@ to one pod each; run 2 lets the HPAs scale them and the node pool grow from 2 to
 | 100 | 64 | 1115 ms | 4211 ms | 61 | 1149 ms | 4526 ms |
 
 Autoscaling raised peak throughput 1.39× (83 → 115 req/s) and cut median latency at 50 users
-by 42%. The third node joined after ~196 s. At 100 users both runs hit the same ceiling (node
-CPU and one Postgres per service). Raw CSVs, including the pod/node timeline, are in `docs/perf/`.
+by 42%. The third node joined after ~196 s. At 100 users both runs hit the same ceiling; most
+likely node CPU and the single Postgres instance per domain, though this was not isolated. Raw
+CSVs, including the pod/node timeline, are in `docs/perf/`.
+
+## Known limitations
+
+- Microsoft (Outlook and Teams) is implemented but has not been verified end to end; the Microsoft
+  OAuth app was not working during development due to school account restrictions.
+- The node pool is capped at three nodes by the DigitalOcean account's droplet limit, which also
+  capped autoscaling at four pods per service in the load test.
+- `mail.message.updated`, `mail.message.deleted` and `teams.draft.send` are published or created
+  but have no consumers yet due to leaving it for future work.
+- Gmail push authentication is optional (`GOOGLE_PUBSUB_PUSH_AUDIENCE`); without it the webhook
+  accepts unauthenticated notifications.
 
 ## Repository layout
 
@@ -262,5 +287,10 @@ infrastructure/      docker-compose files, DB init scripts, Prometheus/Grafana/O
 deploy/k8s/          Kubernetes manifests (Kustomize base + DigitalOcean overlay)
 scripts/             stack, test, k8s and load-test scripts
 e2e/                 Playwright end-to-end tests
-docs/                observability notes, screenshots, performance results
+docs/                observability notes, performance results, presentation and report builders
 ```
+
+## Other notes:
+- Videos and screenshots are censored to hide repo names and emails in the deliverables directory. Uncensored version was show during the in-class presentation.
+- Videos of features can be viewed in the powerpoint in `deliverables/final-presentation.pptx`.
+- Screenshots and additional report details can be viewed in `deliverables/final-report.md`.
