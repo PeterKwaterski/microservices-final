@@ -9,6 +9,8 @@ plain English whenever new mail, Teams messages or GitHub issues arrive.
 **Live deployment:** https://168.144.14.70.nip.io (log in with Auth0) ·
 API health: https://168.144.14.70.nip.io/api/emails/health
 
+**Note:** Sign-ups are disabled currently in Auth0 because it is for testing/demo purposes only, not to be a live service application. Also, it has not been verified by Google or Microsoft so accounts would not be able to be connected at this time my external uses anyways.
+
 | | |
 |---|---|
 | Frontend | React + Bun SPA, Auth0 login |
