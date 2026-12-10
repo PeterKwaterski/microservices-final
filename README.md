@@ -287,10 +287,10 @@ infrastructure/      docker-compose files, DB init scripts, Prometheus/Grafana/O
 deploy/k8s/          Kubernetes manifests (Kustomize base + DigitalOcean overlay)
 scripts/             stack, test, k8s and load-test scripts
 e2e/                 Playwright end-to-end tests
-docs/                observability notes, performance results, presentation and report builders
+docs/                observability notes, performance results, presentation builder
 ```
 
 ## Other notes:
-- Videos and screenshots are censored to hide repo names and emails in the deliverables directory. Uncensored version was show during the in-class presentation.
+- Videos and screenshots are censored to hide repo names and emails in the deliverables directory. Uncensored version was shown during the in-class presentation.
 - Videos of features can be viewed in the powerpoint in `deliverables/final-presentation.pptx`.
 - Screenshots and additional report details can be viewed in `deliverables/final-report.md`.
